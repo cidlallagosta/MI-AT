@@ -1,0 +1,6 @@
+{
+  "name": "MI🤖AT",
+  "description": "Consola automotriz estilo TLink5 para Android Auto y espejo de pantalla con activación estrictamente manual.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

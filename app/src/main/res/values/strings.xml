@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">MI🤖AT</string>
+    <string name="policy_banner_title">Activación exclusivamente manual</string>
+    <string name="policy_banner_subtitle">Nunca se inicia automáticamente, aunque se haya usado en el último viaje o se conecte el Bluetooth/USB.</string>
+    <string name="mode_android_auto">Android Auto</string>
+    <string name="mode_wired_mirror">Espejo USB</string>
+    <string name="mode_wireless_mirror">Espejo Wi-Fi</string>
+    <string name="action_activate_manual">Activar ahora</string>
+    <string name="action_end_trip">Finalizar viaje</string>
+    <string name="action_settings">Ajustes</string>
+    <string name="action_switch_mode">Cambiar modo</string>
+    <string name="action_open_cast">Proyectar pantalla</string>
+    <string name="action_open_wifi">Configurar Wi-Fi 5G</string>
+    <string name="action_open_bt">Dispositivos Bluetooth</string>
+    <string name="action_back">Volver</string>
+    <string name="status_standby">En espera · Manual</string>
+    <string name="status_active">Sesión activa</string>
+    <string name="cd_app_logo">Icono de MI🤖AT</string>
+    <string name="cd_hero_background">Fondo de tablero automotriz</string>
+    <string name="cd_mirror_illustration">Ilustración de espejo inalámbrico entre teléfono y pantalla</string>
+</resources>

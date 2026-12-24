@@ -1,0 +1,610 @@
+package com.example.ui.screens
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Bluetooth
+import androidx.compose.material.icons.outlined.DeleteOutline
+import androidx.compose.material.icons.outlined.DirectionsCar
+import androidx.compose.material.icons.outlined.DisplaySettings
+import androidx.compose.material.icons.outlined.GraphicEq
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Usb
+import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.example.model.AudioRoute
+import com.example.model.AuditEvent
+import com.example.model.AuditEventType
+import com.example.model.AutoLinkUiState
+import com.example.model.DisplayPreset
+import com.example.model.DockSide
+import com.example.model.ThemePreference
+import com.example.ui.theme.ActiveEmerald
+import com.example.ui.theme.AlertCoral
+import com.example.ui.theme.ElectricBlue
+import com.example.ui.theme.MirrorAmber
+
+@Composable
+fun SettingsScreen(
+    state: AutoLinkUiState,
+    onBack: () -> Unit,
+    onOpenBtPicker: () -> Unit,
+    onOpenHotspotSettings: () -> Unit,
+    onSimulateReconnectTest: () -> Unit,
+    onSelectTheme: (ThemePreference) -> Unit,
+    onSelectDockSide: (DockSide) -> Unit,
+    onSelectAudioRoute: (AudioRoute) -> Unit,
+    onSelectDisplayPreset: (DisplayPreset) -> Unit,
+    onToggleKeepScreenOn: (Boolean) -> Unit,
+    onToggleRecommend5Ghz: (Boolean) -> Unit,
+    onToggleNotifyUsbOnly: (Boolean) -> Unit,
+    onClearAuditLog: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    BackHandler { onBack() }
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .windowInsetsPadding(WindowInsets.safeDrawing),
+    ) {
+        // Top Bar
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            IconButton(
+                onClick = onBack,
+                modifier = Modifier.testTag("settings_back_button"),
+            ) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                    contentDescription = "Volver",
+                    tint = MaterialTheme.colorScheme.onBackground,
+                )
+            }
+            Text(
+                text = "Ajustes de MI🤖AT",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onBackground,
+                modifier = Modifier.weight(1f),
+            )
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = ActiveEmerald.copy(alpha = 0.16f),
+                border = BorderStroke(1.dp, ActiveEmerald.copy(alpha = 0.45f)),
+                modifier = Modifier.padding(end = 12.dp),
+            ) {
+                Text(
+                    text = "MANUAL",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = ActiveEmerald,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+            }
+        }
+
+        Box(
+            modifier = Modifier.fillMaxSize(),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .widthIn(max = 680.dp)
+                    .padding(horizontal = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                // 1. LOCKED CORE POLICY CARD
+                item {
+                    Surface(
+                        shape = RoundedCornerShape(22.dp),
+                        color = ActiveEmerald.copy(alpha = 0.10f),
+                        border = BorderStroke(1.dp, ActiveEmerald.copy(alpha = 0.55f)),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = ActiveEmerald.copy(alpha = 0.22f),
+                                    modifier = Modifier.size(40.dp),
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Shield,
+                                            contentDescription = null,
+                                            tint = ActiveEmerald,
+                                            modifier = Modifier.size(22.dp),
+                                        )
+                                    }
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Activación estrictamente manual",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = ActiveEmerald,
+                                    )
+                                    Text(
+                                        text = "Bloqueado de forma permanente",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.Outlined.Lock,
+                                    contentDescription = "Política bloqueada",
+                                    tint = ActiveEmerald,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                            }
+
+                            Text(
+                                text = "MI🤖AT nunca recordará ni reactivará la consola por sí solo, incluso si la usaste en el último viaje del coche o si se conecta automáticamente tu Bluetooth o cable USB.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+
+                            val lastTripText = if (state.settings.lastTripMode != null) {
+                                "Último uso registrado: ${state.settings.lastTripMode.shortLabel} (${state.settings.lastTripTimestamp ?: "reciente"}) · Auto-inicio desactivado"
+                            } else {
+                                "Aún no hay viajes registrados."
+                            }
+                            Text(
+                                text = lastTripText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+
+                            OutlinedButton(
+                                onClick = onSimulateReconnectTest,
+                                shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(1.dp, ActiveEmerald.copy(alpha = 0.6f)),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("test_reconnect_block_button"),
+                            ) {
+                                Text(
+                                    text = "Probar bloqueo de auto-inicio (BT)",
+                                    color = ActiveEmerald,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // 2. CONNECTION & VEHICLE
+                item {
+                    SettingsSectionCard(title = "Conexión y vehículo", icon = Icons.Outlined.Bluetooth) {
+                        SettingsActionRow(
+                            title = "Bluetooth del coche",
+                            subtitle = state.settings.preferredBtName.ifBlank { "Ningún vehículo seleccionado" },
+                            actionLabel = "Elegir",
+                            onClick = onOpenBtPicker,
+                            testTag = "settings_bt_picker_button",
+                        )
+                        SettingsActionRow(
+                            title = "Zona Wi-Fi / Hotspot 5 GHz",
+                            subtitle = if (state.telemetry.wifiConnected) {
+                                "${state.telemetry.wifiBandLabel} · ${state.telemetry.wifiLinkSpeedMbps} Mbps"
+                            } else {
+                                "Configura red de 5 GHz para menor latencia"
+                            },
+                            actionLabel = "Abrir",
+                            onClick = onOpenHotspotSettings,
+                            testTag = "settings_hotspot_button",
+                        )
+                        SettingsToggleRow(
+                            title = "Recordar usar Wi-Fi 5 GHz",
+                            subtitle = "Muestra sugerencia en la pantalla principal",
+                            checked = state.settings.recommend5GhzHotspot,
+                            onCheckedChange = onToggleRecommend5Ghz,
+                        )
+                        SettingsToggleRow(
+                            title = "USB: solo notificar",
+                            subtitle = "Detectar cable sin lanzar la consola automáticamente",
+                            checked = state.settings.notifyUsbOnly,
+                            onCheckedChange = onToggleNotifyUsbOnly,
+                        )
+                    }
+                }
+
+                // 3. DISPLAY & DRIVING
+                item {
+                    SettingsSectionCard(title = "Pantalla y conducción", icon = Icons.Outlined.DisplaySettings) {
+                        Text(
+                            text = "Posición de la barra lateral",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            DockSide.entries.forEach { side ->
+                                FilterChip(
+                                    selected = state.settings.dockSide == side,
+                                    onClick = { onSelectDockSide(side) },
+                                    label = { Text(side.label) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = ElectricBlue.copy(alpha = 0.24f),
+                                        selectedLabelColor = MaterialTheme.colorScheme.onSurface,
+                                    ),
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "Distribución de pantalla",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            DisplayPreset.entries.forEach { preset ->
+                                FilterChip(
+                                    selected = state.settings.displayPreset == preset,
+                                    onClick = { onSelectDisplayPreset(preset) },
+                                    label = { Text(preset.label) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = ElectricBlue.copy(alpha = 0.24f),
+                                        selectedLabelColor = MaterialTheme.colorScheme.onSurface,
+                                    ),
+                                )
+                            }
+                        }
+
+                        SettingsToggleRow(
+                            title = "Mantener pantalla encendida",
+                            subtitle = "Solo mientras la sesión manual esté activa",
+                            checked = state.settings.keepScreenOnWhileActive,
+                            onCheckedChange = onToggleKeepScreenOn,
+                        )
+                    }
+                }
+
+                // 4. THEME & AUDIO
+                item {
+                    SettingsSectionCard(title = "Tema y audio", icon = Icons.Outlined.Palette) {
+                        Text(
+                            text = "Apariencia de cabina",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ThemePreference.entries.forEach { pref ->
+                                FilterChip(
+                                    selected = state.settings.themePreference == pref,
+                                    onClick = { onSelectTheme(pref) },
+                                    label = { Text(pref.label) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = MirrorAmber.copy(alpha = 0.24f),
+                                        selectedLabelColor = MaterialTheme.colorScheme.onSurface,
+                                    ),
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.GraphicEq,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = "Canal de audio",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            AudioRoute.entries.forEach { route ->
+                                FilterChip(
+                                    selected = state.settings.audioRoute == route,
+                                    onClick = { onSelectAudioRoute(route) },
+                                    label = {
+                                        Text(
+                                            text = route.label,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = ElectricBlue.copy(alpha = 0.24f),
+                                        selectedLabelColor = MaterialTheme.colorScheme.onSurface,
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // 5. AUDIT LOG HEADER
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.History,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Text(
+                                text = "Registro de activaciones",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onBackground,
+                            )
+                        }
+                        if (state.auditLog.isNotEmpty()) {
+                            TextButton(
+                                onClick = onClearAuditLog,
+                                modifier = Modifier.testTag("clear_audit_log_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.DeleteOutline,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Limpiar")
+                            }
+                        }
+                    }
+                }
+
+                if (state.auditLog.isEmpty()) {
+                    item {
+                        Surface(
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                text = "Sin eventos aún. Aquí verás cada activación manual y cada intento de auto-inicio bloqueado.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(16.dp),
+                            )
+                        }
+                    }
+                } else {
+                    items(state.auditLog) { event ->
+                        AuditLogRow(event = event)
+                    }
+                }
+
+                item { Spacer(modifier = Modifier.height(24.dp)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsSectionCard(
+    title: String,
+    icon: ImageVector,
+    content: @Composable () -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(20.dp),
+                )
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            content()
+        }
+    }
+}
+
+@Composable
+private fun SettingsActionRow(
+    title: String,
+    subtitle: String,
+    actionLabel: String,
+    onClick: () -> Unit,
+    testTag: String,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        TextButton(
+            onClick = onClick,
+            modifier = Modifier.testTag(testTag),
+        ) {
+            Text(actionLabel)
+        }
+    }
+}
+
+@Composable
+private fun SettingsToggleRow(
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Color.White,
+                checkedTrackColor = ElectricBlue,
+            ),
+        )
+    }
+}
+
+@Composable
+private fun AuditLogRow(event: AuditEvent) {
+    val badgeColor = when (event.type) {
+        AuditEventType.MANUAL_ACTIVATION -> ActiveEmerald
+        AuditEventType.MANUAL_DEACTIVATION -> AlertCoral
+        AuditEventType.AUTO_START_BLOCKED -> MirrorAmber
+        AuditEventType.MODE_SWITCH -> ElectricBlue
+        AuditEventType.SYSTEM_INFO -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = badgeColor.copy(alpha = 0.16f),
+                ) {
+                    Text(
+                        text = event.type.label,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = badgeColor,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
+                Text(
+                    text = event.timestamp,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Text(
+                text = event.message,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+    }
+}

@@ -1,0 +1,247 @@
+package com.example
+
+import android.Manifest
+import android.os.Build
+import android.os.Bundle
+import android.view.WindowManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.model.AppScreen
+import com.example.model.ThemePreference
+import com.example.ui.components.BluetoothDevicePickerDialog
+import com.example.ui.navigation.AppIntents
+import com.example.ui.screens.ActiveConsoleScreen
+import com.example.ui.screens.DiagnosticsScreen
+import com.example.ui.screens.HubScreen
+import com.example.ui.screens.SettingsScreen
+import com.example.ui.theme.AutoLink5Theme
+import com.example.viewmodel.AutoLinkViewModel
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            AutoLink5App(
+                onSetKeepScreenOn = { keepOn ->
+                    if (keepOn) {
+                        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    } else {
+                        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    }
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun AutoLink5App(
+    onSetKeepScreenOn: (Boolean) -> Unit,
+    viewModel: AutoLinkViewModel = viewModel(),
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    val useDarkTheme = when (state.settings.themePreference) {
+        ThemePreference.DARK -> true
+        ThemePreference.LIGHT -> false
+        ThemePreference.SYSTEM -> isSystemInDarkTheme()
+    }
+
+    // Keep screen awake ONLY while a manually activated session is running
+    val keepAwakeNow = state.isSessionActive && state.settings.keepScreenOnWhileActive
+    DisposableEffect(keepAwakeNow) {
+        onSetKeepScreenOn(keepAwakeNow)
+        onDispose { onSetKeepScreenOn(false) }
+    }
+
+    val btPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        viewModel.refreshTelemetry()
+        viewModel.showSnackbar(
+            if (granted) {
+                "Permiso Bluetooth concedido"
+            } else {
+                "Sin permiso Bluetooth: puedes seguir usando MI🤖AT manualmente"
+            }
+        )
+    }
+
+    val requestBtPermission: () -> Unit = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            btPermissionLauncher.launch(Manifest.permission.BLUETOOTH_CONNECT)
+        } else {
+            viewModel.refreshTelemetry()
+        }
+    }
+
+    LaunchedEffect(state.statusSnackbar) {
+        val msg = state.statusSnackbar ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(msg)
+        viewModel.clearSnackbar()
+    }
+
+    AutoLink5Theme(darkTheme = useDarkTheme) {
+        Scaffold(
+            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+            containerColor = androidx.compose.material3.MaterialTheme.colorScheme.background,
+            contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
+        ) { _ ->
+            Box(
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                AnimatedContent(
+                    targetState = state.currentScreen,
+                    transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) },
+                    label = "autolink_screen_transition",
+                ) { screen ->
+                    when (screen) {
+                        AppScreen.HUB -> HubScreen(
+                            state = state,
+                            onSelectMode = viewModel::selectModeOnHub,
+                            onTogglePrimaryMode = viewModel::togglePrimaryHubMode,
+                            onToggleMirrorTransport = viewModel::toggleMirrorTransport,
+                            onActivateManual = viewModel::activateSessionManually,
+                            onResumeActiveConsole = {
+                                viewModel.navigateTo(AppScreen.ACTIVE_CONSOLE)
+                            },
+                            onOpenSettings = { viewModel.navigateTo(AppScreen.SETTINGS) },
+                            onOpenDiagnostics = { viewModel.navigateTo(AppScreen.DIAGNOSTICS) },
+                            onOpenBtPicker = { viewModel.openBtPicker(true) },
+                            onOpenWifiSettings = {
+                                if (!AppIntents.openWifiSettings(context)) {
+                                    viewModel.showSnackbar("No se pudieron abrir los ajustes de Wi-Fi")
+                                }
+                            },
+                            onOpenCastSettings = {
+                                if (!AppIntents.openCastSettings(context)) {
+                                    viewModel.showSnackbar("Este dispositivo no tiene ajustes de Cast disponibles")
+                                }
+                            },
+                        )
+
+                        AppScreen.ACTIVE_CONSOLE -> ActiveConsoleScreen(
+                            state = state,
+                            onBackToHub = { viewModel.navigateTo(AppScreen.HUB) },
+                            onEndTrip = viewModel::deactivateSessionAndReturnToStandby,
+                            onOpenPhone = {
+                                if (!AppIntents.openDialer(context)) {
+                                    viewModel.showSnackbar("No se encontró aplicación de Teléfono")
+                                }
+                            },
+                            onOpenMaps = {
+                                if (!AppIntents.openNavigation(context)) {
+                                    viewModel.showSnackbar("No se encontró aplicación de Mapas")
+                                }
+                            },
+                            onOpenMusic = {
+                                if (!AppIntents.openMusicApp(context)) {
+                                    viewModel.showSnackbar("Usa los controles multimedia o abre tu reproductor")
+                                }
+                            },
+                            onOpenMessages = {
+                                if (!AppIntents.openMessagesApp(context)) {
+                                    viewModel.showSnackbar("No se encontró aplicación de Mensajes")
+                                }
+                            },
+                            onOpenCalendar = {
+                                if (!AppIntents.openCalendarApp(context)) {
+                                    viewModel.showSnackbar("No se encontró aplicación de Calendario")
+                                }
+                            },
+                            onOpenAndroidAuto = {
+                                if (!AppIntents.openAndroidAutoOrSettings(context)) {
+                                    viewModel.showSnackbar("Android Auto no está instalado en este terminal")
+                                }
+                            },
+                            onOpenCast = {
+                                if (!AppIntents.openCastSettings(context)) {
+                                    viewModel.showSnackbar("No se pudo abrir la proyección de pantalla")
+                                }
+                            },
+                            onOpenDiagnostics = { viewModel.navigateTo(AppScreen.DIAGNOSTICS) },
+                            onOpenSettings = { viewModel.navigateTo(AppScreen.SETTINGS) },
+                            onMediaPrev = viewModel::mediaPrevious,
+                            onMediaPlayPause = viewModel::mediaPlayPause,
+                            onMediaNext = viewModel::mediaNext,
+                            onVolumeChange = viewModel::setMediaVolume,
+                        )
+
+                        AppScreen.SETTINGS -> SettingsScreen(
+                            state = state,
+                            onBack = viewModel::navigateBack,
+                            onOpenBtPicker = { viewModel.openBtPicker(true) },
+                            onOpenHotspotSettings = {
+                                if (!AppIntents.openHotspotSettings(context)) {
+                                    viewModel.showSnackbar("No se pudieron abrir los ajustes de Zona Wi-Fi")
+                                }
+                            },
+                            onSimulateReconnectTest = viewModel::simulateCarReconnectTest,
+                            onSelectTheme = viewModel::updateThemePreference,
+                            onSelectDockSide = viewModel::updateDockSide,
+                            onSelectAudioRoute = viewModel::updateAudioRoute,
+                            onSelectDisplayPreset = viewModel::updateDisplayPreset,
+                            onToggleKeepScreenOn = viewModel::updateKeepScreenOn,
+                            onToggleRecommend5Ghz = viewModel::updateRecommend5Ghz,
+                            onToggleNotifyUsbOnly = viewModel::updateNotifyUsbOnly,
+                            onClearAuditLog = viewModel::clearAuditLog,
+                        )
+
+                        AppScreen.DIAGNOSTICS -> DiagnosticsScreen(
+                            state = state,
+                            onBack = viewModel::navigateBack,
+                            onRefresh = viewModel::refreshTelemetry,
+                            onRequestBtPermission = requestBtPermission,
+                            onOpenWifiSettings = { AppIntents.openWifiSettings(context) },
+                            onOpenBtSettings = { AppIntents.openBluetoothSettings(context) },
+                            onOpenCastSettings = { AppIntents.openCastSettings(context) },
+                        )
+                    }
+                }
+            }
+        }
+
+        if (state.showBtPickerDialog) {
+            BluetoothDevicePickerDialog(
+                hasPermission = state.telemetry.hasBtPermission,
+                devices = state.telemetry.bondedDevices,
+                onRequestPermission = requestBtPermission,
+                onOpenSystemBluetooth = {
+                    viewModel.openBtPicker(false)
+                    AppIntents.openBluetoothSettings(context)
+                },
+                onSelectDevice = { dev ->
+                    viewModel.selectPreferredBtDevice(dev.name, dev.address)
+                },
+                onDismiss = { viewModel.openBtPicker(false) },
+            )
+        }
+    }
+}
