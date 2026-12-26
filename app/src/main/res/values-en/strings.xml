@@ -90,4 +90,36 @@
     <string name="cd_app_logo">MI🤖AT Icon</string>
     <string name="cd_hero_background">Automotive dashboard background</string>
     <string name="cd_mirror_illustration">Wireless phone-to-car mirroring illustration</string>
+
+    <!-- Loading screen & split dashboard -->
+    <string name="loading_hint_connect">Connect your phone to this device via USB or Bluetooth</string>
+    <string name="loading_checking_hw">Checking BT, USB, and Wi-Fi link…</string>
+    <string name="loading_ready_manual">Ready · Tap Activate when you want</string>
+    <string name="dashboard_map_open">Open Maps</string>
+    <string name="dashboard_map_ready">GPS ready · Tap to navigate</string>
+    <string name="dashboard_nav_title">Navigate</string>
+    <string name="dashboard_nav_subtitle">Home · %1$s</string>
+    <string name="dashboard_trip_elapsed">%1$d min</string>
+    <string name="dashboard_media_playing">Now Playing</string>
+    <string name="dashboard_media_paused">Paused</string>
+    <string name="dashboard_toggle_grid">Switch to app grid</string>
+    <string name="dashboard_toggle_split">Return to split dashboard</string>
+
+    <!-- Customizable app drawer & exit -->
+    <string name="drawer_title">Phone Apps</string>
+    <string name="drawer_filter_all">All</string>
+    <string name="drawer_filter_custom">My Apps</string>
+    <string name="drawer_customize">Customize</string>
+    <string name="drawer_app_settings">App Settings</string>
+    <string name="drawer_exit_app">Exit MI🤖AT</string>
+    <string name="drawer_loading">Loading applications…</string>
+    <string name="drawer_empty_custom">No apps selected for My Apps. Tap Customize to pick which ones to show.</string>
+    <string name="drawer_empty_all">No installed launchable apps were detected on this device.</string>
+    <string name="customize_title">Customize visible apps</string>
+    <string name="customize_subtitle">Choose which apps appear in My Apps. Changes are saved automatically.</string>
+    <string name="customize_search_hint">Search app…</string>
+    <string name="customize_show_all">Show all</string>
+    <string name="customize_system_settings">System app settings</string>
+    <string name="customize_done">Done</string>
+    <string name="drawer_refresh_apps">Refresh list</string>
 </resources>

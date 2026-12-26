@@ -90,4 +90,36 @@
     <string name="cd_app_logo">Icono de MI🤖AT</string>
     <string name="cd_hero_background">Fondo de tablero automotriz</string>
     <string name="cd_mirror_illustration">Ilustración de espejo inalámbrico entre teléfono y pantalla</string>
+
+    <!-- Pantalla de carga y panel dividido -->
+    <string name="loading_hint_connect">Conecta tu teléfono a este dispositivo por USB o Bluetooth</string>
+    <string name="loading_checking_hw">Preparando enlace BT, USB y Wi-Fi…</string>
+    <string name="loading_ready_manual">Listo · Pulsa Activar cuando quieras</string>
+    <string name="dashboard_map_open">Abrir Mapas</string>
+    <string name="dashboard_map_ready">GPS listo · Toca para navegar</string>
+    <string name="dashboard_nav_title">Navegar</string>
+    <string name="dashboard_nav_subtitle">Inicio · %1$s</string>
+    <string name="dashboard_trip_elapsed">%1$d min</string>
+    <string name="dashboard_media_playing">Reproduciendo</string>
+    <string name="dashboard_media_paused">En pausa</string>
+    <string name="dashboard_toggle_grid">Cambiar a cuadrícula de apps</string>
+    <string name="dashboard_toggle_split">Volver al panel dividido</string>
+
+    <!-- Cajón de apps personalizable y salida -->
+    <string name="drawer_title">Apps del móvil</string>
+    <string name="drawer_filter_all">Todas</string>
+    <string name="drawer_filter_custom">Mis apps</string>
+    <string name="drawer_customize">Personalizar</string>
+    <string name="drawer_app_settings">Ajustes apps</string>
+    <string name="drawer_exit_app">Salir MI🤖AT</string>
+    <string name="drawer_loading">Cargando aplicaciones…</string>
+    <string name="drawer_empty_custom">No has dejado ninguna app visible en Mis apps. Pulsa Personalizar para elegirlas.</string>
+    <string name="drawer_empty_all">No se detectaron aplicaciones instaladas en este terminal.</string>
+    <string name="customize_title">Personalizar aplicaciones visibles</string>
+    <string name="customize_subtitle">Elige qué apps aparecen en Mis apps. Los cambios se guardan automáticamente.</string>
+    <string name="customize_search_hint">Buscar app…</string>
+    <string name="customize_show_all">Mostrar todas</string>
+    <string name="customize_system_settings">Ajustes de apps del sistema</string>
+    <string name="customize_done">Listo</string>
+    <string name="drawer_refresh_apps">Actualizar lista</string>
 </resources>

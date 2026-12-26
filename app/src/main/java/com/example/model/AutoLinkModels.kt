@@ -93,6 +93,13 @@ data class UsbDeviceItem(
     val isAccessory: Boolean = false,
 )
 
+data class InstalledAppInfo(
+    val packageName: String,
+    val activityName: String,
+    val label: String,
+    val isSystemApp: Boolean = false,
+)
+
 enum class AuditEventType(val label: String) {
     MANUAL_ACTIVATION("ACTIVADO"),
     MANUAL_DEACTIVATION("FINALIZADO"),
@@ -140,6 +147,8 @@ data class PersistedSettings(
     val recommend5GhzHotspot: Boolean = true,
     val notifyUsbOnly: Boolean = true,
     val voiceAnnouncementsEnabled: Boolean = true,
+    val hiddenAppPackages: Set<String> = emptySet(),
+    val showCustomAppsOnly: Boolean = false,
 )
 
 data class AutoLinkUiState(
@@ -170,4 +179,7 @@ data class AutoLinkUiState(
     val isAccSleeping: Boolean = false,
     val isOnline: Boolean = true,
     val isVoiceDucking: Boolean = false,
+    val installedApps: List<InstalledAppInfo> = emptyList(),
+    val isLoadingApps: Boolean = false,
+    val showCustomizeAppsDialog: Boolean = false,
 )

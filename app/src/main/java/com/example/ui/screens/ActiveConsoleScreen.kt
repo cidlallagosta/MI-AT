@@ -1,6 +1,11 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -34,6 +39,7 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.ChatBubble
+import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Map
@@ -59,11 +65,16 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -76,11 +87,15 @@ import com.example.autofix.UpdateUiState
 import com.example.model.AutoLinkUiState
 import com.example.model.DisplayPreset
 import com.example.model.DockSide
-import com.example.ui.components.BundledArtworkImage
 import com.example.ui.components.CarEcosystemQuickBar
 import com.example.ui.components.UpdateAvailableBanner
 import com.example.ui.theme.ActiveEmerald
 import com.example.ui.theme.AlertCoral
+import com.example.ui.theme.CockpitTealDeep
+import com.example.ui.theme.CockpitTealGlow
+import com.example.ui.theme.CockpitTealMid
+import com.example.ui.theme.DockMessageGreen
+import com.example.ui.theme.DockSpotifyGreen
 import com.example.ui.theme.ElectricBlue
 import com.example.ui.theme.MirrorAmber
 import com.example.ui.theme.TileAutoIndigo
@@ -119,13 +134,30 @@ fun ActiveConsoleScreen(
     onOpenCarLauncher: () -> Unit,
     onOpenCarRadio: () -> Unit,
     onOpenVoiceCall: () -> Unit,
+    loadAppIcon: suspend (String) -> ImageBitmap?,
+    onLaunchInstalledApp: (com.example.model.InstalledAppInfo) -> Unit,
+    onRefreshApps: () -> Unit,
+    onSetCustomFilter: (Boolean) -> Unit,
+    onOpenCustomizeApps: () -> Unit,
+    onOpenSystemAppSettings: () -> Unit,
+    onExitApp: () -> Unit,
     onMediaPrev: () -> Unit,
     onMediaPlayPause: () -> Unit,
     onMediaNext: () -> Unit,
     onVolumeChange: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    BackHandler { onBackToHub() }
+    // Default to Split Dashboard matching the user's active-screen screenshot;
+    // the 3x3 dock icon toggles between Split Dashboard and Full App Grid.
+    var showAppGrid by rememberSaveable { mutableStateOf(false) }
+
+    BackHandler {
+        if (showAppGrid) {
+            showAppGrid = false
+        } else {
+            onBackToHub()
+        }
+    }
 
     val activeMode = state.activeMode ?: state.selectedMode
     val isMirror = activeMode.isMirror
@@ -147,27 +179,17 @@ fun ActiveConsoleScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-    ) {
-        BundledArtworkImage(
-            resId = if (isMirror) R.drawable.img_mirror_preview else R.drawable.img_car_hub_bg,
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
-        )
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        colors = listOf(
-                            MaterialTheme.colorScheme.background.copy(alpha = 0.80f),
-                            MaterialTheme.colorScheme.background.copy(alpha = 0.88f),
-                            MaterialTheme.colorScheme.background.copy(alpha = 0.96f),
-                        )
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(
+                        CockpitTealDeep,
+                        CockpitTealMid,
+                        CockpitTealGlow,
+                        CockpitTealDeep,
                     )
-                ),
-        )
-
+                )
+            ),
+    ) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
@@ -186,11 +208,12 @@ fun ActiveConsoleScreen(
                 CarSideDock(
                     state = state,
                     accentColor = accentColor,
+                    showAppGrid = showAppGrid,
                     onOpenMaps = onOpenMaps,
                     onOpenMusic = onOpenMusic,
-                    onOpenPhone = onOpenPhone,
+                    onOpenMessages = onOpenMessages,
+                    onToggleGrid = { showAppGrid = !showAppGrid },
                     onBackToHub = onBackToHub,
-                    onEndTrip = onEndTrip,
                 )
             }
 
@@ -198,10 +221,10 @@ fun ActiveConsoleScreen(
                 Column(
                     modifier = mainModifier
                         .fillMaxSize()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    // Console Top Status Bar
+                    // Slim Cockpit Header with Car Ecosystem Quick Bar & End Trip button
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -221,7 +244,7 @@ fun ActiveConsoleScreen(
                                 Text(
                                     text = stringResource(R.string.console_active_suffix, activeMode.shortLabel),
                                     style = MaterialTheme.typography.titleLarge,
-                                    color = MaterialTheme.colorScheme.onBackground,
+                                    color = Color.White,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -232,7 +255,7 @@ fun ActiveConsoleScreen(
                                     state.activeSessionStartedAt ?: state.currentTimeText,
                                 ),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = Color.White.copy(alpha = 0.70f),
                             )
                         }
 
@@ -252,11 +275,11 @@ fun ActiveConsoleScreen(
                                 onClick = onEndTrip,
                                 shape = RoundedCornerShape(16.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = AlertCoral.copy(alpha = 0.22f),
+                                    containerColor = AlertCoral.copy(alpha = 0.24f),
                                     contentColor = AlertCoral,
                                 ),
                                 border = BorderStroke(1.dp, AlertCoral.copy(alpha = 0.65f)),
-                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                                 modifier = Modifier
                                     .height(56.dp)
                                     .testTag("end_trip_button"),
@@ -284,36 +307,60 @@ fun ActiveConsoleScreen(
                         )
                     }
 
-                    // CarPlay / Android Auto App Grid
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(gridColumns),
+                    AnimatedContent(
+                        targetState = showAppGrid,
+                        transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(180)) },
+                        label = "console_mode_switch",
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                        contentPadding = PaddingValues(vertical = 4.dp),
-                    ) {
-                        items(tiles, key = { it.id }) { tile ->
-                            ConsoleAppTileCard(
-                                tile = tile,
-                                isCompact = state.settings.displayPreset == DisplayPreset.COMPACT,
+                    ) { gridVisible ->
+                        if (!gridVisible) {
+                            CarSplitDashboard(
+                                state = state,
+                                accentColor = accentColor,
+                                isWide = isWide,
+                                onOpenMaps = onOpenMaps,
+                                onMediaPrev = onMediaPrev,
+                                onMediaPlayPause = onMediaPlayPause,
+                                onMediaNext = onMediaNext,
+                                onVolumeChange = onVolumeChange,
                             )
+                        } else {
+                            Column(
+                                modifier = Modifier.fillMaxSize(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                ActiveAppDrawerView(
+                                    state = state,
+                                    isWide = isWide,
+                                    accentColor = accentColor,
+                                    loadAppIcon = loadAppIcon,
+                                    onLaunchInstalledApp = onLaunchInstalledApp,
+                                    onRefreshApps = onRefreshApps,
+                                    onSetCustomFilter = onSetCustomFilter,
+                                    onOpenCustomize = onOpenCustomizeApps,
+                                    onOpenSystemAppSettings = onOpenSystemAppSettings,
+                                    onExitApp = onExitApp,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth(),
+                                )
+
+                                MediaControlBar(
+                                    isPlaying = state.isPlayingIndicator,
+                                    volume = state.telemetry.mediaVolume,
+                                    maxVolume = state.telemetry.mediaMaxVolume,
+                                    audioRouteLabel = state.settings.audioRoute.label,
+                                    accentColor = accentColor,
+                                    onPrev = onMediaPrev,
+                                    onPlayPause = onMediaPlayPause,
+                                    onNext = onMediaNext,
+                                    onVolumeChange = onVolumeChange,
+                                )
+                            }
                         }
                     }
-
-                    // Bottom Audio / Media Control Strip
-                    MediaControlBar(
-                        isPlaying = state.isPlayingIndicator,
-                        volume = state.telemetry.mediaVolume,
-                        maxVolume = state.telemetry.mediaMaxVolume,
-                        audioRouteLabel = state.settings.audioRoute.label,
-                        accentColor = accentColor,
-                        onPrev = onMediaPrev,
-                        onPlayPause = onMediaPlayPause,
-                        onNext = onMediaNext,
-                        onVolumeChange = onVolumeChange,
-                    )
                 }
             }
 
@@ -330,14 +377,14 @@ fun ActiveConsoleScreen(
             } else {
                 Column(modifier = Modifier.fillMaxSize()) {
                     mainDashboard(Modifier.weight(1f))
-                    // Compact phone bottom quick dock
                     PhoneBottomQuickDock(
                         state = state,
+                        showAppGrid = showAppGrid,
                         accentColor = accentColor,
                         onOpenMaps = onOpenMaps,
                         onOpenMusic = onOpenMusic,
-                        onOpenPhone = onOpenPhone,
-                        onBackToHub = onBackToHub,
+                        onOpenMessages = onOpenMessages,
+                        onToggleGrid = { showAppGrid = !showAppGrid },
                         onOpenSettings = onOpenSettings,
                     )
                 }
@@ -350,18 +397,19 @@ fun ActiveConsoleScreen(
 private fun CarSideDock(
     state: AutoLinkUiState,
     accentColor: Color,
+    showAppGrid: Boolean,
     onOpenMaps: () -> Unit,
     onOpenMusic: () -> Unit,
-    onOpenPhone: () -> Unit,
+    onOpenMessages: () -> Unit,
+    onToggleGrid: () -> Unit,
     onBackToHub: () -> Unit,
-    onEndTrip: () -> Unit,
 ) {
     Surface(
         modifier = Modifier
-            .width(86.dp)
+            .width(88.dp)
             .fillMaxHeight(),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+        color = Color(0xFF041414).copy(alpha = 0.88f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)),
     ) {
         Column(
             modifier = Modifier
@@ -370,28 +418,33 @@ private fun CarSideDock(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
+            // Clock + live Wi-Fi / BT / Battery indicator strip (matching screenshot top-left)
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable(onClick = onBackToHub)
+                    .padding(4.dp),
             ) {
                 Text(
                     text = state.currentTimeText,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    color = Color.White,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     Icon(
                         imageVector = Icons.Outlined.Wifi,
                         contentDescription = null,
-                        tint = if (state.telemetry.wifiConnected) ActiveEmerald else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(13.dp),
+                        tint = if (state.telemetry.wifiConnected) ActiveEmerald else Color.White.copy(alpha = 0.45f),
+                        modifier = Modifier.size(14.dp),
                     )
                     Icon(
                         imageVector = Icons.Outlined.Bluetooth,
                         contentDescription = null,
-                        tint = if (state.telemetry.btEnabled) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(13.dp),
+                        tint = if (state.telemetry.btEnabled) accentColor else Color.White.copy(alpha = 0.45f),
+                        modifier = Modifier.size(14.dp),
                     )
                     Icon(
                         imageVector = if (state.telemetry.isCharging) {
@@ -400,72 +453,67 @@ private fun CarSideDock(
                             Icons.Outlined.BatteryStd
                         },
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(13.dp),
+                        tint = Color.White.copy(alpha = 0.80f),
+                        modifier = Modifier.size(14.dp),
                     )
                 }
             }
 
+            // 3 CarPlay-style stacked rounded square app shortcuts (Maps, Music, Messages)
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                DockShortcutButton(Icons.Filled.Map, TileMapsBlue, "Mapas", onOpenMaps)
-                DockShortcutButton(Icons.Filled.MusicNote, TileMusicRose, "Música", onOpenMusic)
-                DockShortcutButton(Icons.Filled.Call, TilePhoneGreen, "Teléfono", onOpenPhone)
+                DockAppIcon(Icons.Filled.Map, TileMapsBlue, "Mapas", onOpenMaps, "dock_maps_button")
+                DockAppIcon(Icons.Filled.MusicNote, DockSpotifyGreen, "Música", onOpenMusic, "dock_music_button")
+                DockAppIcon(Icons.Filled.ChatBubble, DockMessageGreen, "Mensajes", onOpenMessages, "dock_messages_button")
             }
 
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+            // 3x3 Grid / Split Dashboard toggle button at the bottom (matching screenshot)
+            IconButton(
+                onClick = onToggleGrid,
+                modifier = Modifier
+                    .size(56.dp)
+                    .testTag("dock_home_button"),
             ) {
-                IconButton(
-                    onClick = onBackToHub,
-                    modifier = Modifier.testTag("dock_home_button"),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Apps,
-                        contentDescription = "Ir a pantalla principal",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(26.dp),
-                    )
-                }
-                IconButton(
-                    onClick = onEndTrip,
-                    modifier = Modifier.testTag("dock_end_trip_button"),
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.PowerSettingsNew,
-                        contentDescription = "Finalizar viaje",
-                        tint = AlertCoral,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
+                Icon(
+                    imageVector = if (showAppGrid) Icons.Filled.Dashboard else Icons.Filled.Apps,
+                    contentDescription = if (showAppGrid) {
+                        stringResource(R.string.dashboard_toggle_split)
+                    } else {
+                        stringResource(R.string.dashboard_toggle_grid)
+                    },
+                    tint = Color.White,
+                    modifier = Modifier.size(30.dp),
+                )
             }
         }
     }
 }
 
 @Composable
-private fun DockShortcutButton(
+private fun DockAppIcon(
     icon: ImageVector,
-    tint: Color,
+    bgColor: Color,
     contentDescription: String,
     onClick: () -> Unit,
+    testTag: String,
 ) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
-        color = tint.copy(alpha = 0.22f),
-        border = BorderStroke(1.dp, tint.copy(alpha = 0.45f)),
-        modifier = Modifier.size(56.dp),
+        color = bgColor,
+        shadowElevation = 4.dp,
+        modifier = Modifier
+            .size(56.dp)
+            .testTag(testTag),
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
-                tint = tint,
-                modifier = Modifier.size(26.dp),
+                tint = Color.White,
+                modifier = Modifier.size(28.dp),
             )
         }
     }
@@ -474,17 +522,18 @@ private fun DockShortcutButton(
 @Composable
 private fun PhoneBottomQuickDock(
     state: AutoLinkUiState,
+    showAppGrid: Boolean,
     accentColor: Color,
     onOpenMaps: () -> Unit,
     onOpenMusic: () -> Unit,
-    onOpenPhone: () -> Unit,
-    onBackToHub: () -> Unit,
+    onOpenMessages: () -> Unit,
+    onToggleGrid: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
+        color = Color(0xFF041414).copy(alpha = 0.94f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.14f)),
     ) {
         Row(
             modifier = Modifier
@@ -493,26 +542,28 @@ private fun PhoneBottomQuickDock(
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            DockShortcutButton(Icons.Filled.Map, TileMapsBlue, "Mapas", onOpenMaps)
-            DockShortcutButton(Icons.Filled.MusicNote, TileMusicRose, "Música", onOpenMusic)
-            DockShortcutButton(Icons.Filled.Call, TilePhoneGreen, "Teléfono", onOpenPhone)
+            DockAppIcon(Icons.Filled.Map, TileMapsBlue, "Mapas", onOpenMaps, "dock_maps_phone")
+            DockAppIcon(Icons.Filled.MusicNote, DockSpotifyGreen, "Música", onOpenMusic, "dock_music_phone")
+            DockAppIcon(Icons.Filled.ChatBubble, DockMessageGreen, "Mensajes", onOpenMessages, "dock_messages_phone")
             Surface(
-                onClick = onBackToHub,
+                onClick = onToggleGrid,
                 shape = RoundedCornerShape(16.dp),
-                color = accentColor.copy(alpha = 0.22f),
+                color = accentColor.copy(alpha = 0.24f),
                 border = BorderStroke(1.dp, accentColor.copy(alpha = 0.55f)),
-                modifier = Modifier.size(56.dp),
+                modifier = Modifier
+                    .size(56.dp)
+                    .testTag("dock_grid_phone"),
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Text(
-                        text = state.currentTimeText,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
+                    Icon(
+                        imageVector = if (showAppGrid) Icons.Filled.Dashboard else Icons.Filled.Apps,
+                        contentDescription = stringResource(R.string.dashboard_toggle_grid),
+                        tint = Color.White,
+                        modifier = Modifier.size(26.dp),
                     )
                 }
             }
-            DockShortcutButton(Icons.Filled.Settings, TileSettingsSlate, "Ajustes", onOpenSettings)
+            DockAppIcon(Icons.Filled.Settings, TileSettingsSlate, "Ajustes", onOpenSettings, "dock_settings_phone")
         }
     }
 }
@@ -524,11 +575,11 @@ private fun ConsoleAppTileCard(
 ) {
     Surface(
         shape = RoundedCornerShape(22.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.86f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.8f)),
+        color = Color(0xFF102829).copy(alpha = 0.88f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
         modifier = Modifier
             .fillMaxWidth()
-            .aspectRatio(if (isCompact) 1.05f else 1.18f)
+            .aspectRatio(if (isCompact) 1.05f else 1.22f)
             .clip(RoundedCornerShape(22.dp))
             .clickable(onClick = tile.action)
             .testTag("tile_${tile.id}"),
@@ -566,7 +617,7 @@ private fun ConsoleAppTileCard(
             Text(
                 text = tile.label,
                 style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurface,
+                color = Color.White,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,
@@ -589,111 +640,97 @@ private fun MediaControlBar(
 ) {
     Surface(
         shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.90f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+        color = Color(0xFF0A2223).copy(alpha = 0.90f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f)),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Control Multimedia",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
-                    )
-                    Text(
-                        text = "Salida: $audioRouteLabel",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = onPrev,
-                        modifier = Modifier
-                            .size(56.dp)
-                            .testTag("media_prev_button"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.SkipPrevious,
-                            contentDescription = "Pista anterior",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(28.dp),
-                        )
-                    }
-                    Surface(
-                        onClick = onPlayPause,
-                        shape = CircleShape,
-                        color = accentColor,
-                        modifier = Modifier
-                            .size(56.dp)
-                            .testTag("media_play_pause_button"),
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                contentDescription = if (isPlaying) "Pausar" else "Reproducir",
-                                tint = Color.White,
-                                modifier = Modifier.size(28.dp),
-                            )
-                        }
-                    }
-                    IconButton(
-                        onClick = onNext,
-                        modifier = Modifier
-                            .size(56.dp)
-                            .testTag("media_next_button"),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.SkipNext,
-                            contentDescription = "Siguiente pista",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(28.dp),
-                        )
-                    }
-                }
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.VolumeUp,
-                    contentDescription = "Volumen multimedia",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
-                )
-                Slider(
-                    value = volume.toFloat(),
-                    onValueChange = { onVolumeChange(it.toInt()) },
-                    valueRange = 0f..maxVolume.coerceAtLeast(1).toFloat(),
-                    colors = SliderDefaults.colors(
-                        thumbColor = accentColor,
-                        activeTrackColor = accentColor,
-                    ),
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("media_volume_slider"),
+            Column(modifier = Modifier.weight(0.9f)) {
+                Text(
+                    text = stringResource(R.string.media_controls_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = Color.White,
+                    maxLines = 1,
                 )
                 Text(
-                    text = "${(volume * 100 / maxVolume.coerceAtLeast(1))}%",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.width(40.dp),
-                    textAlign = TextAlign.End,
+                    text = stringResource(R.string.media_output_label, audioRouteLabel),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White.copy(alpha = 0.72f),
+                    maxLines = 1,
                 )
             }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(
+                    onClick = onPrev,
+                    modifier = Modifier
+                        .size(56.dp)
+                        .testTag("media_prev_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.SkipPrevious,
+                        contentDescription = "Pista anterior",
+                        tint = Color.White,
+                        modifier = Modifier.size(28.dp),
+                    )
+                }
+                Surface(
+                    onClick = onPlayPause,
+                    shape = CircleShape,
+                    color = accentColor,
+                    modifier = Modifier
+                        .size(56.dp)
+                        .testTag("media_play_pause_button"),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                            contentDescription = if (isPlaying) "Pausar" else "Reproducir",
+                            tint = Color.White,
+                            modifier = Modifier.size(28.dp),
+                        )
+                    }
+                }
+                IconButton(
+                    onClick = onNext,
+                    modifier = Modifier
+                        .size(56.dp)
+                        .testTag("media_next_button"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.SkipNext,
+                        contentDescription = "Siguiente pista",
+                        tint = Color.White,
+                        modifier = Modifier.size(28.dp),
+                    )
+                }
+            }
+
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.VolumeUp,
+                contentDescription = "Volumen multimedia",
+                tint = Color.White.copy(alpha = 0.78f),
+                modifier = Modifier.size(20.dp),
+            )
+            Slider(
+                value = volume.toFloat(),
+                onValueChange = { onVolumeChange(it.toInt()) },
+                valueRange = 0f..maxVolume.coerceAtLeast(1).toFloat(),
+                colors = SliderDefaults.colors(
+                    thumbColor = Color.White,
+                    activeTrackColor = Color.White,
+                    inactiveTrackColor = Color.White.copy(alpha = 0.25f),
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .testTag("media_volume_slider"),
+            )
         }
     }
 }

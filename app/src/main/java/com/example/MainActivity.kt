@@ -58,7 +58,10 @@ class MainActivity : ComponentActivity() {
                     } else {
                         window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     }
-                }
+                },
+                onExitApp = {
+                    finishAndRemoveTask()
+                },
             )
         }
     }
@@ -67,6 +70,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun AutoLink5App(
     onSetKeepScreenOn: (Boolean) -> Unit,
+    onExitApp: () -> Unit,
     viewModel: AutoLinkViewModel = viewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -243,6 +247,24 @@ private fun AutoLink5App(
                                     viewModel.showSnackbar("No se encontró asistente ni marcador de voz")
                                 }
                             },
+                            loadAppIcon = viewModel::loadAppIcon,
+                            onLaunchInstalledApp = { app ->
+                                if (!AppIntents.openInstalledApp(context, app.packageName, app.activityName)) {
+                                    viewModel.showSnackbar("No se pudo abrir ${app.label}")
+                                }
+                            },
+                            onRefreshApps = viewModel::refreshInstalledApps,
+                            onSetCustomFilter = viewModel::setShowCustomAppsOnly,
+                            onOpenCustomizeApps = { viewModel.setCustomizeAppsDialogVisible(true) },
+                            onOpenSystemAppSettings = {
+                                if (!AppIntents.openSystemAppSettings(context)) {
+                                    viewModel.navigateTo(AppScreen.SETTINGS)
+                                }
+                            },
+                            onExitApp = {
+                                viewModel.releaseAudioBeforeExit()
+                                onExitApp()
+                            },
                             onMediaPrev = viewModel::mediaPrevious,
                             onMediaPlayPause = viewModel::mediaPlayPause,
                             onMediaNext = viewModel::mediaNext,
@@ -314,6 +336,23 @@ private fun AutoLink5App(
                     viewModel.selectPreferredBtDevice(dev.name, dev.address)
                 },
                 onDismiss = { viewModel.openBtPicker(false) },
+            )
+        }
+
+        if (state.showCustomizeAppsDialog) {
+            com.example.ui.screens.CustomizeAppsDialog(
+                installedApps = state.installedApps,
+                hiddenPackages = state.settings.hiddenAppPackages,
+                loadAppIcon = viewModel::loadAppIcon,
+                onToggleApp = viewModel::toggleAppVisibility,
+                onShowAll = viewModel::showAllAppsInDrawer,
+                onOpenSystemAppSettings = {
+                    viewModel.setCustomizeAppsDialogVisible(false)
+                    if (!AppIntents.openSystemAppSettings(context)) {
+                        viewModel.navigateTo(AppScreen.SETTINGS)
+                    }
+                },
+                onDismiss = { viewModel.setCustomizeAppsDialogVisible(false) },
             )
         }
     }

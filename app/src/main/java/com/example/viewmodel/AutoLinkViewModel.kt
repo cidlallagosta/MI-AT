@@ -9,7 +9,9 @@ import com.example.autofix.AppUpdateManager
 import com.example.autofix.CrashRecoveryManager
 import com.example.autofix.ReleaseInfo
 import com.example.autofix.UpdateUiState
+import androidx.compose.ui.graphics.ImageBitmap
 import com.example.data.HardwareStatusMonitor
+import com.example.data.InstalledAppsRepository
 import com.example.data.PreferencesRepository
 import com.example.model.AppScreen
 import com.example.power.AccSleepAndNetworkMonitor
@@ -37,6 +39,7 @@ import java.util.Locale
 class AutoLinkViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = PreferencesRepository(application.applicationContext)
+    private val installedAppsRepository = InstalledAppsRepository(application.applicationContext)
 
     private val hardwareMonitor = HardwareStatusMonitor(
         context = application.applicationContext,
@@ -141,6 +144,9 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
                 _uiState.update { it.copy(auditLog = events) }
             }
         }
+
+        // Preload installed launchable apps on IO thread for instant drawer opening
+        refreshInstalledApps()
 
         // Check GitHub Releases silently at startup (never blocks UI or forces activation)
         if (onlineNow && ghConfig.canCheckReleases) {
@@ -439,6 +445,57 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
             repository.clearAuditLog()
             showSnackbar("Registro de eventos limpiado")
         }
+    }
+
+    fun refreshInstalledApps() {
+        if (_uiState.value.isLoadingApps) return
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoadingApps = true) }
+            val apps = installedAppsRepository.loadLaunchableApps()
+            _uiState.update { it.copy(installedApps = apps, isLoadingApps = false) }
+        }
+    }
+
+    suspend fun loadAppIcon(packageName: String): ImageBitmap? {
+        return installedAppsRepository.loadAppIcon(packageName)
+    }
+
+    fun setCustomizeAppsDialogVisible(visible: Boolean) {
+        if (visible && _uiState.value.installedApps.isEmpty()) {
+            refreshInstalledApps()
+        }
+        _uiState.update { it.copy(showCustomizeAppsDialog = visible) }
+    }
+
+    fun toggleAppVisibility(packageName: String) {
+        viewModelScope.launch {
+            val current = _uiState.value.settings.hiddenAppPackages.toMutableSet()
+            if (current.contains(packageName)) {
+                current.remove(packageName)
+            } else {
+                current.add(packageName)
+            }
+            repository.updateHiddenAppPackages(current)
+            if (!_uiState.value.settings.showCustomAppsOnly) {
+                repository.updateShowCustomAppsOnly(true)
+            }
+        }
+    }
+
+    fun setShowCustomAppsOnly(customOnly: Boolean) {
+        viewModelScope.launch { repository.updateShowCustomAppsOnly(customOnly) }
+    }
+
+    fun showAllAppsInDrawer() {
+        viewModelScope.launch {
+            repository.updateHiddenAppPackages(emptySet())
+            repository.updateShowCustomAppsOnly(false)
+        }
+    }
+
+    fun releaseAudioBeforeExit() {
+        audioFocusHelper.stopSpeakingAndReleaseFocus()
+        logEvent(AuditEventType.SYSTEM_INFO, "Salida manual de la app MI🤖AT.")
     }
 
     fun setMediaVolume(volume: Int) {

@@ -141,6 +141,21 @@ object AppIntents {
             launchSafe(context, Intent(Intent.ACTION_DIAL))
     }
 
+    fun openInstalledApp(context: Context, packageName: String, activityName: String): Boolean {
+        val explicit = Intent(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_LAUNCHER)
+            setClassName(packageName, activityName)
+        }
+        if (launchSafe(context, explicit)) return true
+        val fallback = context.packageManager.getLaunchIntentForPackage(packageName) ?: return false
+        return launchSafe(context, fallback)
+    }
+
+    fun openSystemAppSettings(context: Context): Boolean {
+        return launchSafe(context, Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS)) ||
+            launchSafe(context, Intent(Settings.ACTION_SETTINGS))
+    }
+
     private fun launchSafe(context: Context, intent: Intent): Boolean {
         return runCatching {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.model.AudioRoute
 import com.example.model.AuditEvent
@@ -41,6 +42,8 @@ class PreferencesRepository(private val context: Context) {
         val RECOMMEND_5GHZ = booleanPreferencesKey("recommend_5ghz")
         val NOTIFY_USB_ONLY = booleanPreferencesKey("notify_usb_only")
         val VOICE_ANNOUNCEMENTS = booleanPreferencesKey("voice_announcements")
+        val HIDDEN_APP_PACKAGES = stringSetPreferencesKey("hidden_app_packages")
+        val SHOW_CUSTOM_APPS_ONLY = booleanPreferencesKey("show_custom_apps_only")
         val AUDIT_LOG_RAW = stringPreferencesKey("audit_log_raw")
     }
 
@@ -64,6 +67,8 @@ class PreferencesRepository(private val context: Context) {
             recommend5GhzHotspot = prefs[Keys.RECOMMEND_5GHZ] ?: true,
             notifyUsbOnly = prefs[Keys.NOTIFY_USB_ONLY] ?: true,
             voiceAnnouncementsEnabled = prefs[Keys.VOICE_ANNOUNCEMENTS] ?: true,
+            hiddenAppPackages = prefs[Keys.HIDDEN_APP_PACKAGES] ?: emptySet(),
+            showCustomAppsOnly = prefs[Keys.SHOW_CUSTOM_APPS_ONLY] ?: false,
         )
     }
 
@@ -92,6 +97,8 @@ class PreferencesRepository(private val context: Context) {
             recommend5GhzHotspot = prefs[Keys.RECOMMEND_5GHZ] ?: true,
             notifyUsbOnly = prefs[Keys.NOTIFY_USB_ONLY] ?: true,
             voiceAnnouncementsEnabled = prefs[Keys.VOICE_ANNOUNCEMENTS] ?: true,
+            hiddenAppPackages = prefs[Keys.HIDDEN_APP_PACKAGES] ?: emptySet(),
+            showCustomAppsOnly = prefs[Keys.SHOW_CUSTOM_APPS_ONLY] ?: false,
         )
         return settings to deserializeAuditLog(prefs[Keys.AUDIT_LOG_RAW].orEmpty())
     }
@@ -145,6 +152,14 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun updateVoiceAnnouncements(enabled: Boolean) {
         context.autoLinkDataStore.edit { prefs -> prefs[Keys.VOICE_ANNOUNCEMENTS] = enabled }
+    }
+
+    suspend fun updateHiddenAppPackages(packages: Set<String>) {
+        context.autoLinkDataStore.edit { prefs -> prefs[Keys.HIDDEN_APP_PACKAGES] = packages }
+    }
+
+    suspend fun updateShowCustomAppsOnly(customOnly: Boolean) {
+        context.autoLinkDataStore.edit { prefs -> prefs[Keys.SHOW_CUSTOM_APPS_ONLY] = customOnly }
     }
 
     suspend fun appendAuditEvent(event: AuditEvent) {

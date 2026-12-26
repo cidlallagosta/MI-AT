@@ -1,12 +1,18 @@
 package com.example.ui.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -15,7 +21,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -30,8 +35,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.Cast
+import androidx.compose.material.icons.filled.ChatBubble
+import androidx.compose.material.icons.filled.DirectionsCar
+import androidx.compose.material.icons.filled.Map
+import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.Cast
 import androidx.compose.material.icons.outlined.DirectionsCar
@@ -42,17 +54,26 @@ import androidx.compose.material.icons.outlined.Usb
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -62,7 +83,6 @@ import com.example.R
 import com.example.autofix.UpdateUiState
 import com.example.model.AutoLinkUiState
 import com.example.model.LinkMode
-import com.example.ui.components.BundledArtworkImage
 import com.example.ui.components.CarEcosystemQuickBar
 import com.example.ui.components.CockpitStatusPill
 import com.example.ui.components.MirrorTogglePill
@@ -71,7 +91,17 @@ import com.example.ui.components.UpdateAvailableBanner
 import com.example.ui.components.ZLinkFabCluster
 import com.example.ui.theme.ActiveEmerald
 import com.example.ui.theme.ElectricBlue
+import com.example.ui.theme.LoadingFrameBlack
 import com.example.ui.theme.MirrorAmber
+import com.example.ui.theme.TileAutoIndigo
+import com.example.ui.theme.TileCalendarRed
+import com.example.ui.theme.TileCastOrange
+import com.example.ui.theme.TileMapsBlue
+import com.example.ui.theme.TileMessagesTeal
+import com.example.ui.theme.TileMusicRose
+import com.example.ui.theme.TilePhoneGreen
+import com.example.ui.theme.TileSettingsSlate
+import kotlinx.coroutines.delay
 
 @Composable
 fun HubScreen(
@@ -94,32 +124,39 @@ fun HubScreen(
     val isMirror = state.selectedMode.isMirror
     val modeAccent = if (isMirror) MirrorAmber else ElectricBlue
 
+    // Subtle non-blocking hardware check pulse matching the ZLink5 loading screen aesthetic
+    var isCheckingLink by remember { mutableStateOf(true) }
+    LaunchedEffect(Unit) {
+        delay(1_800L)
+        isCheckingLink = false
+    }
+
+    val isDarkBg = MaterialTheme.colorScheme.background.let {
+        (0.299f * it.red + 0.587f * it.green + 0.114f * it.blue) < 0.5f
+    }
+
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-    ) {
-        // Ambient automotive cockpit background (switches with mode like Z-link5!)
-        BundledArtworkImage(
-            resId = if (isMirror) R.drawable.img_mirror_preview else R.drawable.img_car_hub_bg,
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
-        )
-        // High-contrast scrim for legibility in bright/dark car cabins
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
+            .background(
+                if (isDarkBg) {
+                    Brush.radialGradient(
                         colors = listOf(
-                            MaterialTheme.colorScheme.background.copy(alpha = 0.86f),
-                            MaterialTheme.colorScheme.background.copy(alpha = 0.72f),
-                            MaterialTheme.colorScheme.background.copy(alpha = 0.94f),
+                            modeAccent.copy(alpha = 0.14f),
+                            LoadingFrameBlack,
+                            Color.Black,
                         )
                     )
-                ),
-        )
-
+                } else {
+                    Brush.verticalGradient(
+                        colors = listOf(
+                            MaterialTheme.colorScheme.background,
+                            MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                        )
+                    )
+                }
+            ),
+    ) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
@@ -131,9 +168,9 @@ fun HubScreen(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
             ) {
-                // Top Z-link5 style header bar + discreet car ecosystem quick access
+                // Minimalist ZLink5-style Top Header Bar
                 HubTopBar(
                     state = state,
                     modeAccent = modeAccent,
@@ -157,35 +194,39 @@ fun HubScreen(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Main content area: adapts cleanly between car landscape screen and phone portrait
+                // Main ZLink5 loading/standby showcase stage
                 if (isLandscapeWide) {
                     Row(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(24.dp),
+                        horizontalArrangement = Arrangement.spacedBy(22.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        ZLinkLoadingStage(
+                            mode = state.selectedMode,
+                            accentColor = modeAccent,
+                            isSessionActive = state.isSessionActive,
+                            isCheckingLink = isCheckingLink,
+                            btName = state.telemetry.btAdapterName,
+                            usbCount = state.telemetry.usbDevices.size,
+                            onStageClick = {
+                                if (state.isSessionActive) {
+                                    onResumeActiveConsole()
+                                } else {
+                                    onActivateManual(state.selectedMode)
+                                }
+                            },
+                            modifier = Modifier
+                                .weight(1.32f)
+                                .fillMaxWidth(),
+                        )
+
                         Column(
                             modifier = Modifier
-                                .weight(1.1f)
+                                .weight(0.88f)
                                 .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
-                        ) {
-                            ConnectionVisualStage(
-                                mode = state.selectedMode,
-                                accentColor = modeAccent,
-                                isSessionActive = state.isSessionActive,
-                                btName = state.telemetry.btAdapterName,
-                                usbCount = state.telemetry.usbDevices.size,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             ManualActivationPanel(
                                 state = state,
@@ -207,12 +248,20 @@ fun HubScreen(
                             .align(Alignment.CenterHorizontally),
                         verticalArrangement = Arrangement.spacedBy(14.dp),
                     ) {
-                        ConnectionVisualStage(
+                        ZLinkLoadingStage(
                             mode = state.selectedMode,
                             accentColor = modeAccent,
                             isSessionActive = state.isSessionActive,
+                            isCheckingLink = isCheckingLink,
                             btName = state.telemetry.btAdapterName,
                             usbCount = state.telemetry.usbDevices.size,
+                            onStageClick = {
+                                if (state.isSessionActive) {
+                                    onResumeActiveConsole()
+                                } else {
+                                    onActivateManual(state.selectedMode)
+                                }
+                            },
                             modifier = Modifier.fillMaxWidth(),
                         )
 
@@ -224,14 +273,12 @@ fun HubScreen(
                             onResumeActiveConsole = onResumeActiveConsole,
                             onOpenCastSettings = onOpenCastSettings,
                         )
-
-                        Spacer(modifier = Modifier.height(6.dp))
                     }
                 }
 
                 Spacer(modifier = Modifier.height(10.dp))
 
-                // Bottom Z-link5 bar: 5GHz hotspot hint / Mirror toggle on left, Dual FAB cluster on right
+                // Bottom ZLink5 bar: Wi-Fi 5G hint / Mirror toggle on left, Dual Circular FABs on right
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -246,7 +293,7 @@ fun HubScreen(
                         Surface(
                             onClick = onOpenWifiSettings,
                             shape = RoundedCornerShape(50),
-                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.90f),
                             border = BorderStroke(
                                 1.dp,
                                 if (state.telemetry.isWifi5Ghz) {
@@ -255,29 +302,30 @@ fun HubScreen(
                                     MaterialTheme.colorScheme.outline
                                 },
                             ),
-                            modifier = Modifier.testTag("wifi_5ghz_chip"),
+                            modifier = Modifier
+                                .height(56.dp)
+                                .testTag("wifi_5ghz_chip"),
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                modifier = Modifier.padding(horizontal = 16.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Wifi,
                                     contentDescription = null,
-                                    tint = if (state.telemetry.isWifi5Ghz) ActiveEmerald else ElectricBlue,
-                                    modifier = Modifier.size(18.dp),
+                                    tint = if (state.telemetry.isWifi5Ghz) ActiveEmerald else modeAccent,
+                                    modifier = Modifier.size(20.dp),
                                 )
                                 Text(
-                                    text = if (state.telemetry.wifiConnected) {
-                                        state.telemetry.wifiBandLabel
+                                    text = if (state.telemetry.isWifi5Ghz) {
+                                        "Wi-Fi 5 GHz · ${state.telemetry.wifiLinkSpeedMbps} Mbps"
                                     } else {
                                         stringResource(R.string.wifi_5g_hint)
                                     },
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
                                 )
                             }
                         }
@@ -287,6 +335,7 @@ fun HubScreen(
                         selectedMode = state.selectedMode,
                         onToggleMode = onTogglePrimaryMode,
                         onOpenSettings = onOpenSettings,
+                        buttonSize = 60.dp,
                     )
                 }
             }
@@ -316,8 +365,9 @@ private fun HubTopBar(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
-                    text = state.selectedMode.title,
-                    style = MaterialTheme.typography.headlineLarge,
+                    text = stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -325,7 +375,7 @@ private fun HubTopBar(
                 Surface(
                     shape = RoundedCornerShape(8.dp),
                     color = modeAccent.copy(alpha = 0.22f),
-                    border = BorderStroke(1.dp, modeAccent.copy(alpha = 0.65f)),
+                    border = BorderStroke(1.dp, modeAccent.copy(alpha = 0.70f)),
                 ) {
                     Text(
                         text = state.selectedMode.badge,
@@ -342,10 +392,12 @@ private fun HubTopBar(
                 text = if (state.isSessionActive) {
                     stringResource(R.string.status_active_since, state.activeSessionStartedAt ?: "--:--")
                 } else {
-                    stringResource(R.string.status_standby)
+                    stringResource(R.string.loading_hint_connect)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = if (state.isSessionActive) ActiveEmerald else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
         }
 
@@ -399,20 +451,57 @@ private fun HubTopBar(
     }
 }
 
+/**
+ * Matches the user's loading/standby screenshot:
+ * Clean black automotive head-unit framing with a vertical smartphone mockup on the left
+ * and a glowing car screen mockup on the right displaying a mini 4x2 icon grid + loading pulse.
+ */
 @Composable
-private fun ConnectionVisualStage(
+private fun ZLinkLoadingStage(
     mode: LinkMode,
     accentColor: Color,
     isSessionActive: Boolean,
+    isCheckingLink: Boolean,
     btName: String,
     usbCount: Int,
+    onStageClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val pulse = rememberInfiniteTransition(label = "zlink_pulse")
+    val glowAlpha by pulse.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 0.90f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1_100, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "glow_alpha",
+    )
+    val dotScale by pulse.animateFloat(
+        initialValue = 0.92f,
+        targetValue = 1.12f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1_100, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse,
+        ),
+        label = "dot_scale",
+    )
+
     Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.82f),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.9f)),
+        modifier = modifier
+            .clip(RoundedCornerShape(28.dp))
+            .clickable(onClick = onStageClick)
+            .testTag("zlink_loading_stage"),
+        shape = RoundedCornerShape(28.dp),
+        color = Color(0xFF06090F),
+        border = BorderStroke(
+            width = 1.5.dp,
+            color = if (isSessionActive) {
+                ActiveEmerald.copy(alpha = 0.75f)
+            } else {
+                accentColor.copy(alpha = 0.38f)
+            },
+        ),
     ) {
         AnimatedContent(
             targetState = mode,
@@ -420,68 +509,60 @@ private fun ConnectionVisualStage(
             label = "hub_mode_stage",
         ) { currentMode ->
             Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(
+                        Brush.radialGradient(
+                            colors = listOf(
+                                (if (isSessionActive) ActiveEmerald else accentColor).copy(alpha = 0.16f),
+                                Color(0xFF05080E),
+                            )
+                        )
+                    )
+                    .padding(horizontal = 16.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                // Visual preview card inspired by Z-link5 phone + car screen layout
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .aspectRatio(16f / 9f)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(MaterialTheme.colorScheme.background),
+                // Top inside stage: subtle status badge + loading indicator
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    BundledArtworkImage(
-                        resId = if (currentMode.isMirror) {
-                            R.drawable.img_mirror_preview
-                        } else {
-                            R.drawable.img_car_hub_bg
-                        },
-                        contentDescription = if (currentMode.isMirror) {
-                            "Vista previa de modo espejo"
-                        } else {
-                            "Vista previa de Android Auto"
-                        },
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(
-                                Brush.verticalGradient(
-                                    colors = listOf(
-                                        Color.Black.copy(alpha = 0.25f),
-                                        Color.Black.copy(alpha = 0.65f),
-                                    )
-                                )
-                            ),
-                    )
-
-                    // Top-left status dot inside preview
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = Color.Black.copy(alpha = 0.62f),
+                        color = Color.Black.copy(alpha = 0.65f),
                         border = BorderStroke(
                             1.dp,
-                            (if (isSessionActive) ActiveEmerald else accentColor).copy(alpha = 0.7f)
+                            (if (isSessionActive) ActiveEmerald else accentColor).copy(alpha = 0.65f),
                         ),
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(12.dp),
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(7.dp)
-                                    .clip(CircleShape)
-                                    .background(if (isSessionActive) ActiveEmerald else accentColor)
-                            )
+                            if (isCheckingLink && !isSessionActive) {
+                                CircularProgressIndicator(
+                                    color = ActiveEmerald,
+                                    strokeWidth = 2.dp,
+                                    modifier = Modifier.size(12.dp),
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .scale(if (isSessionActive) dotScale else 1f)
+                                        .clip(CircleShape)
+                                        .background(if (isSessionActive) ActiveEmerald else accentColor)
+                                )
+                            }
                             Text(
-                                text = if (isSessionActive) "ENLACE ACTIVO" else "ESPERA MANUAL",
+                                text = when {
+                                    isSessionActive -> stringResource(R.string.status_link_active)
+                                    isCheckingLink -> stringResource(R.string.loading_checking_hw)
+                                    else -> stringResource(R.string.status_manual_wait)
+                                },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color.White,
                                 fontWeight = FontWeight.SemiBold,
@@ -489,151 +570,222 @@ private fun ConnectionVisualStage(
                         }
                     }
 
-                    // Stylized Z-link5 phone <-> head-unit diagram overlay
                     Row(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
                         verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = Color.Black.copy(alpha = 0.72f),
-                            border = BorderStroke(1.5.dp, accentColor.copy(alpha = 0.85f)),
-                            modifier = Modifier.size(width = 62.dp, height = 98.dp),
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxSize().padding(6.dp),
-                                verticalArrangement = Arrangement.Center,
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.PhoneAndroid,
-                                    contentDescription = null,
-                                    tint = accentColor,
-                                    modifier = Modifier.size(28.dp),
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = if (currentMode.isMirror) "Mirror" else "Móvil",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = Color.White,
-                                    maxLines = 1,
-                                )
-                            }
-                        }
-
                         Icon(
-                            imageVector = Icons.AutoMirrored.Outlined.KeyboardArrowRight,
+                            imageVector = Icons.Outlined.Usb,
                             contentDescription = null,
-                            tint = Color.White.copy(alpha = 0.9f),
-                            modifier = Modifier.size(26.dp),
+                            tint = if (usbCount > 0) ActiveEmerald else Color.White.copy(alpha = 0.55f),
+                            modifier = Modifier.size(15.dp),
                         )
+                        Text(
+                            text = if (usbCount > 0) {
+                                stringResource(R.string.usb_connected_count, usbCount)
+                            } else {
+                                stringResource(R.string.usb_not_connected)
+                            },
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (usbCount > 0) ActiveEmerald else Color.White.copy(alpha = 0.7f),
+                        )
+                    }
+                }
 
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = Color.Black.copy(alpha = 0.74f),
-                            border = BorderStroke(1.5.dp, Color.White.copy(alpha = 0.45f)),
+                // Side-by-side Phone + Car Head Unit Screen (faithful to loading screenshot!)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    // Phone silhouette on the left
+                    Surface(
+                        shape = RoundedCornerShape(18.dp),
+                        color = Color(0xFF0E131B),
+                        border = BorderStroke(2.dp, Color(0xFF394960)),
+                        modifier = Modifier.size(width = 80.dp, height = 152.dp),
+                    ) {
+                        Column(
                             modifier = Modifier
-                                .weight(1f)
-                                .height(98.dp),
+                                .fillMaxSize()
+                                .padding(horizontal = 8.dp, vertical = 10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Column(
+                            Box(
                                 modifier = Modifier
-                                    .fillMaxSize()
-                                    .padding(10.dp),
-                                verticalArrangement = Arrangement.SpaceBetween,
+                                    .width(34.dp)
+                                    .height(4.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .background(Color.White.copy(alpha = 0.25f)),
+                            )
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (currentMode.isMirror) MirrorAmber else ActiveEmerald,
+                                modifier = Modifier.size(48.dp),
                             ) {
-                                Row(
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        text = currentMode.shortLabel,
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = Color.White,
-                                        maxLines = 1,
-                                    )
+                                Box(contentAlignment = Alignment.Center) {
                                     Icon(
                                         imageVector = if (currentMode.isMirror) {
                                             Icons.Outlined.Cast
                                         } else {
-                                            Icons.Outlined.DirectionsCar
+                                            Icons.Outlined.PhoneAndroid
                                         },
                                         contentDescription = null,
-                                        tint = accentColor,
-                                        modifier = Modifier.size(18.dp),
+                                        tint = Color.White,
+                                        modifier = Modifier.size(28.dp),
                                     )
                                 }
-                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            }
+                            Text(
+                                text = if (currentMode.isMirror) "Mirror" else currentMode.shortLabel,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White.copy(alpha = 0.9f),
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+
+                    // Car Head-Unit Display frame with mini 4x2 app grid & glowing green center dot
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color(0xFF0A0F17),
+                        border = BorderStroke(2.5.dp, Color(0xFF334257)),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(152.dp),
+                    ) {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            // Subtle left mini dock inside car screen preview
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .padding(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Column(
+                                    modifier = Modifier
+                                        .width(18.dp)
+                                        .height(126.dp)
+                                        .clip(RoundedCornerShape(7.dp))
+                                        .background(Color.White.copy(alpha = 0.06f))
+                                        .padding(vertical = 8.dp),
+                                    verticalArrangement = Arrangement.SpaceBetween,
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
                                     repeat(4) { idx ->
                                         Box(
                                             modifier = Modifier
-                                                .size(20.dp)
-                                                .clip(RoundedCornerShape(6.dp))
+                                                .size(10.dp)
+                                                .clip(CircleShape)
                                                 .background(
                                                     when (idx) {
-                                                        0 -> ActiveEmerald.copy(alpha = 0.85f)
-                                                        1 -> ElectricBlue.copy(alpha = 0.85f)
-                                                        2 -> MirrorAmber.copy(alpha = 0.85f)
-                                                        else -> Color.White.copy(alpha = 0.25f)
+                                                        0 -> Color.White.copy(alpha = 0.65f)
+                                                        1 -> TileMapsBlue.copy(alpha = 0.8f)
+                                                        2 -> ActiveEmerald.copy(alpha = 0.8f)
+                                                        else -> Color.White.copy(alpha = 0.3f)
                                                     }
                                                 ),
                                         )
                                     }
                                 }
-                            }
-                        }
-                    }
 
-                    // Bottom telemetry strip inside preview
-                    Row(
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = "BT: $btName",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White.copy(alpha = 0.85f),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Usb,
-                                contentDescription = null,
-                                tint = if (usbCount > 0) ActiveEmerald else Color.White.copy(alpha = 0.7f),
-                                modifier = Modifier.size(14.dp),
-                            )
-                            Text(
-                                text = if (usbCount > 0) "USB conectado ($usbCount)" else "Sin cable USB",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (usbCount > 0) ActiveEmerald else Color.White.copy(alpha = 0.75f),
+                                // Mini 4x2 CarPlay/Android Auto colorful icon grid
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                ) {
+                                    val row1 = listOf(
+                                        Icons.Filled.Call to TilePhoneGreen,
+                                        Icons.Filled.ChatBubble to TileMessagesTeal,
+                                        Icons.Filled.MusicNote to TileMusicRose,
+                                        Icons.Filled.DirectionsCar to TileAutoIndigo,
+                                    )
+                                    val row2 = listOf(
+                                        Icons.Filled.CalendarMonth to TileCalendarRed,
+                                        Icons.Filled.Map to TileMapsBlue,
+                                        Icons.Filled.Cast to TileCastOrange,
+                                        Icons.Filled.Settings to TileSettingsSlate,
+                                    )
+                                    MiniIconRow(items = row1)
+                                    MiniIconRow(items = row2)
+                                }
+                            }
+
+                            // Glowing green center pulse dot (echoing the user's loading screenshot!)
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .size(46.dp)
+                                    .scale(dotScale)
+                                    .alpha(if (isCheckingLink || isSessionActive) glowAlpha else 0.45f)
+                                    .clip(CircleShape)
+                                    .background(
+                                        Brush.radialGradient(
+                                            colors = listOf(
+                                                ActiveEmerald.copy(alpha = 0.85f),
+                                                ActiveEmerald.copy(alpha = 0.25f),
+                                                Color.Transparent,
+                                            )
+                                        )
+                                    ),
                             )
                         }
                     }
                 }
 
-                Text(
-                    text = when (currentMode) {
-                        LinkMode.ANDROID_AUTO -> stringResource(R.string.hub_instruction_auto)
-                        LinkMode.WIRED_MIRROR -> stringResource(R.string.hub_instruction_usb)
-                        LinkMode.WIRELESS_MIRROR -> stringResource(R.string.hub_instruction_wifi)
-                    },
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                // Bottom inside stage: BT name & ready label
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = "BT: $btName",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color.White.copy(alpha = 0.72f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = stringResource(R.string.loading_ready_manual),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isSessionActive) ActiveEmerald else Color.White.copy(alpha = 0.8f),
+                        fontWeight = FontWeight.Medium,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MiniIconRow(items: List<Pair<ImageVector, Color>>) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        items.forEach { (icon, color) ->
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = color,
+                modifier = Modifier.size(34.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
         }
     }
@@ -813,6 +965,7 @@ private fun ManualActivationPanel(
                 contentPadding = PaddingValues(vertical = 13.dp, horizontal = 16.dp),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .height(56.dp)
                     .testTag("open_cast_settings_button"),
             ) {
                 Icon(
