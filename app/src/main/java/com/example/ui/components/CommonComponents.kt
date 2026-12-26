@@ -23,10 +23,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.Cast
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Radio
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material.icons.outlined.SwapHoriz
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Usb
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -50,6 +54,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import com.example.autofix.ReleaseInfo
 import com.example.model.BtDeviceItem
 import com.example.model.LinkMode
 import com.example.ui.theme.ActiveEmerald
@@ -156,7 +161,7 @@ fun ZLinkFabCluster(
     onToggleMode: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
-    buttonSize: Dp = 56.dp,
+    buttonSize: Dp = 60.dp,
 ) {
     val isMirror = selectedMode.isMirror
     val modeColor = if (isMirror) MirrorAmber else ElectricBlue
@@ -462,6 +467,150 @@ fun MirrorTogglePill(
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
+            )
+        }
+    }
+}
+
+/**
+ * Discreet one-tap quick-access bar for the XYAuto/Topway/FYT car ecosystem:
+ * CAR-LAUNCHER-V2, MI-RADIO-V2, and Llamada-por-voz. All buttons enforce >= 56dp targets.
+ */
+@Composable
+fun CarEcosystemQuickBar(
+    onOpenLauncher: () -> Unit,
+    onOpenRadio: () -> Unit,
+    onOpenVoice: () -> Unit,
+    modifier: Modifier = Modifier,
+    isVoiceDucking: Boolean = false,
+    compact: Boolean = false,
+) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        EcosystemShortcutChip(
+            icon = Icons.Outlined.Home,
+            label = "Launcher",
+            accentColor = MaterialTheme.colorScheme.onSurface,
+            onClick = onOpenLauncher,
+            testTag = "eco_launcher_button",
+            compact = compact,
+        )
+        EcosystemShortcutChip(
+            icon = Icons.Outlined.Radio,
+            label = "Radio",
+            accentColor = MirrorAmber,
+            onClick = onOpenRadio,
+            testTag = "eco_radio_button",
+            compact = compact,
+        )
+        EcosystemShortcutChip(
+            icon = Icons.Outlined.Mic,
+            label = "Voz",
+            accentColor = if (isVoiceDucking) ActiveEmerald else ElectricBlue,
+            onClick = onOpenVoice,
+            testTag = "eco_voice_button",
+            compact = compact,
+        )
+    }
+}
+
+@Composable
+private fun EcosystemShortcutChip(
+    icon: ImageVector,
+    label: String,
+    accentColor: Color,
+    onClick: () -> Unit,
+    testTag: String,
+    compact: Boolean = false,
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.90f),
+        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.45f)),
+        modifier = if (compact) {
+            Modifier
+                .size(56.dp)
+                .testTag(testTag)
+        } else {
+            Modifier
+                .height(56.dp)
+                .testTag(testTag)
+        },
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = if (compact) 0.dp else 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = if (compact) Arrangement.Center else Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = accentColor,
+                modifier = Modifier.size(22.dp),
+            )
+            if (!compact) {
+                Text(
+                    text = label,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun UpdateAvailableBanner(
+    release: ReleaseInfo,
+    onOpenUpdate: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onOpenUpdate,
+        shape = RoundedCornerShape(16.dp),
+        color = ElectricBlue.copy(alpha = 0.18f),
+        border = BorderStroke(1.5.dp, ElectricBlue.copy(alpha = 0.75f)),
+        modifier = modifier
+            .fillMaxWidth()
+            .height(56.dp)
+            .testTag("startup_update_banner"),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.SystemUpdate,
+                    contentDescription = null,
+                    tint = ElectricBlue,
+                    modifier = Modifier.size(22.dp),
+                )
+                Text(
+                    text = "Nueva versión APK disponible: ${release.tagName}",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Text(
+                text = "Actualizar",
+                style = MaterialTheme.typography.labelLarge,
+                color = ElectricBlue,
+                fontWeight = FontWeight.Bold,
             )
         }
     }

@@ -12,6 +12,7 @@ import com.example.model.AuditEvent
 import com.example.model.AuditEventType
 import com.example.model.DisplayPreset
 import com.example.model.DockSide
+import com.example.model.LanguagePreference
 import com.example.model.LinkMode
 import com.example.model.PersistedSettings
 import com.example.model.ThemePreference
@@ -32,12 +33,14 @@ class PreferencesRepository(private val context: Context) {
         val PREFERRED_BT_ADDRESS = stringPreferencesKey("preferred_bt_address")
         val PREFERRED_BT_NAME = stringPreferencesKey("preferred_bt_name")
         val THEME_PREF = stringPreferencesKey("theme_pref")
+        val LANGUAGE_PREF = stringPreferencesKey("language_pref")
         val DOCK_SIDE = stringPreferencesKey("dock_side")
         val AUDIO_ROUTE = stringPreferencesKey("audio_route")
         val DISPLAY_PRESET = stringPreferencesKey("display_preset")
         val KEEP_SCREEN_ON = booleanPreferencesKey("keep_screen_on")
         val RECOMMEND_5GHZ = booleanPreferencesKey("recommend_5ghz")
         val NOTIFY_USB_ONLY = booleanPreferencesKey("notify_usb_only")
+        val VOICE_ANNOUNCEMENTS = booleanPreferencesKey("voice_announcements")
         val AUDIT_LOG_RAW = stringPreferencesKey("audit_log_raw")
     }
 
@@ -50,6 +53,8 @@ class PreferencesRepository(private val context: Context) {
             preferredBtName = prefs[Keys.PREFERRED_BT_NAME] ?: "",
             themePreference = prefs[Keys.THEME_PREF]?.let { safeEnum<ThemePreference>(it) }
                 ?: ThemePreference.DARK,
+            languagePreference = prefs[Keys.LANGUAGE_PREF]?.let { safeEnum<LanguagePreference>(it) }
+                ?: LanguagePreference.SPANISH,
             dockSide = prefs[Keys.DOCK_SIDE]?.let { safeEnum<DockSide>(it) } ?: DockSide.LEFT,
             audioRoute = prefs[Keys.AUDIO_ROUTE]?.let { safeEnum<AudioRoute>(it) }
                 ?: AudioRoute.BLUETOOTH_A2DP,
@@ -58,6 +63,7 @@ class PreferencesRepository(private val context: Context) {
             keepScreenOnWhileActive = prefs[Keys.KEEP_SCREEN_ON] ?: true,
             recommend5GhzHotspot = prefs[Keys.RECOMMEND_5GHZ] ?: true,
             notifyUsbOnly = prefs[Keys.NOTIFY_USB_ONLY] ?: true,
+            voiceAnnouncementsEnabled = prefs[Keys.VOICE_ANNOUNCEMENTS] ?: true,
         )
     }
 
@@ -75,6 +81,8 @@ class PreferencesRepository(private val context: Context) {
             preferredBtName = prefs[Keys.PREFERRED_BT_NAME] ?: "",
             themePreference = prefs[Keys.THEME_PREF]?.let { safeEnum<ThemePreference>(it) }
                 ?: ThemePreference.DARK,
+            languagePreference = prefs[Keys.LANGUAGE_PREF]?.let { safeEnum<LanguagePreference>(it) }
+                ?: LanguagePreference.SPANISH,
             dockSide = prefs[Keys.DOCK_SIDE]?.let { safeEnum<DockSide>(it) } ?: DockSide.LEFT,
             audioRoute = prefs[Keys.AUDIO_ROUTE]?.let { safeEnum<AudioRoute>(it) }
                 ?: AudioRoute.BLUETOOTH_A2DP,
@@ -83,6 +91,7 @@ class PreferencesRepository(private val context: Context) {
             keepScreenOnWhileActive = prefs[Keys.KEEP_SCREEN_ON] ?: true,
             recommend5GhzHotspot = prefs[Keys.RECOMMEND_5GHZ] ?: true,
             notifyUsbOnly = prefs[Keys.NOTIFY_USB_ONLY] ?: true,
+            voiceAnnouncementsEnabled = prefs[Keys.VOICE_ANNOUNCEMENTS] ?: true,
         )
         return settings to deserializeAuditLog(prefs[Keys.AUDIT_LOG_RAW].orEmpty())
     }
@@ -104,6 +113,10 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun updateThemePreference(pref: ThemePreference) {
         context.autoLinkDataStore.edit { prefs -> prefs[Keys.THEME_PREF] = pref.name }
+    }
+
+    suspend fun updateLanguagePreference(pref: LanguagePreference) {
+        context.autoLinkDataStore.edit { prefs -> prefs[Keys.LANGUAGE_PREF] = pref.name }
     }
 
     suspend fun updateDockSide(side: DockSide) {
@@ -128,6 +141,10 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun updateNotifyUsbOnly(enabled: Boolean) {
         context.autoLinkDataStore.edit { prefs -> prefs[Keys.NOTIFY_USB_ONLY] = enabled }
+    }
+
+    suspend fun updateVoiceAnnouncements(enabled: Boolean) {
+        context.autoLinkDataStore.edit { prefs -> prefs[Keys.VOICE_ANNOUNCEMENTS] = enabled }
     }
 
     suspend fun appendAuditEvent(event: AuditEvent) {

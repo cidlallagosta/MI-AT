@@ -66,15 +66,19 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.autofix.UpdateUiState
 import com.example.model.AutoLinkUiState
 import com.example.model.DisplayPreset
 import com.example.model.DockSide
 import com.example.ui.components.BundledArtworkImage
+import com.example.ui.components.CarEcosystemQuickBar
+import com.example.ui.components.UpdateAvailableBanner
 import com.example.ui.theme.ActiveEmerald
 import com.example.ui.theme.AlertCoral
 import com.example.ui.theme.ElectricBlue
@@ -112,6 +116,9 @@ fun ActiveConsoleScreen(
     onOpenCast: () -> Unit,
     onOpenDiagnostics: () -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenCarLauncher: () -> Unit,
+    onOpenCarRadio: () -> Unit,
+    onOpenVoiceCall: () -> Unit,
     onMediaPrev: () -> Unit,
     onMediaPlayPause: () -> Unit,
     onMediaNext: () -> Unit,
@@ -125,16 +132,16 @@ fun ActiveConsoleScreen(
     val accentColor = if (isMirror) MirrorAmber else ElectricBlue
 
     val tiles = listOf(
-        ConsoleAppTile("phone", "Teléfono", Icons.Filled.Call, TilePhoneGreen, onOpenPhone),
-        ConsoleAppTile("maps", "Mapas", Icons.Filled.Map, TileMapsBlue, onOpenMaps),
-        ConsoleAppTile("music", "Música", Icons.Filled.MusicNote, TileMusicRose, onOpenMusic),
-        ConsoleAppTile("messages", "Mensajes", Icons.Filled.ChatBubble, TileMessagesTeal, onOpenMessages),
-        ConsoleAppTile("media", "En curso", Icons.Filled.GraphicEq, TileMediaPurple, onOpenMusic),
-        ConsoleAppTile("cast", "Espejo Cast", Icons.Filled.Cast, TileCastOrange, onOpenCast),
-        ConsoleAppTile("calendar", "Calendario", Icons.Filled.CalendarMonth, TileCalendarRed, onOpenCalendar),
-        ConsoleAppTile("auto", "Android Auto", Icons.Filled.DirectionsCar, TileAutoIndigo, onOpenAndroidAuto),
-        ConsoleAppTile("diag", "Estado", Icons.Outlined.Speed, TileDiagCyan, onOpenDiagnostics),
-        ConsoleAppTile("settings", "Ajustes", Icons.Filled.Settings, TileSettingsSlate, onOpenSettings),
+        ConsoleAppTile("phone", stringResource(R.string.tile_phone), Icons.Filled.Call, TilePhoneGreen, onOpenPhone),
+        ConsoleAppTile("maps", stringResource(R.string.tile_maps), Icons.Filled.Map, TileMapsBlue, onOpenMaps),
+        ConsoleAppTile("music", stringResource(R.string.tile_music), Icons.Filled.MusicNote, TileMusicRose, onOpenMusic),
+        ConsoleAppTile("messages", stringResource(R.string.tile_messages), Icons.Filled.ChatBubble, TileMessagesTeal, onOpenMessages),
+        ConsoleAppTile("media", stringResource(R.string.tile_now_playing), Icons.Filled.GraphicEq, TileMediaPurple, onOpenMusic),
+        ConsoleAppTile("cast", stringResource(R.string.tile_cast), Icons.Filled.Cast, TileCastOrange, onOpenCast),
+        ConsoleAppTile("calendar", stringResource(R.string.tile_calendar), Icons.Filled.CalendarMonth, TileCalendarRed, onOpenCalendar),
+        ConsoleAppTile("auto", stringResource(R.string.tile_android_auto), Icons.Filled.DirectionsCar, TileAutoIndigo, onOpenAndroidAuto),
+        ConsoleAppTile("diag", stringResource(R.string.tile_status), Icons.Outlined.Speed, TileDiagCyan, onOpenDiagnostics),
+        ConsoleAppTile("settings", stringResource(R.string.tile_settings), Icons.Filled.Settings, TileSettingsSlate, onOpenSettings),
     )
 
     Box(
@@ -167,6 +174,7 @@ fun ActiveConsoleScreen(
                 .windowInsetsPadding(WindowInsets.safeDrawing),
         ) {
             val isWide = maxWidth >= 600.dp
+            val compactEcoBar = maxWidth < 880.dp
             val gridColumns = when {
                 isWide && state.settings.displayPreset == DisplayPreset.COMPACT -> 5
                 isWide -> 4
@@ -211,7 +219,7 @@ fun ActiveConsoleScreen(
                                         .background(ActiveEmerald)
                                 )
                                 Text(
-                                    text = "${activeMode.shortLabel} · Activo",
+                                    text = stringResource(R.string.console_active_suffix, activeMode.shortLabel),
                                     style = MaterialTheme.typography.titleLarge,
                                     color = MaterialTheme.colorScheme.onBackground,
                                     maxLines = 1,
@@ -219,35 +227,61 @@ fun ActiveConsoleScreen(
                                 )
                             }
                             Text(
-                                text = "Iniciado manualmente a las ${state.activeSessionStartedAt ?: state.currentTimeText}",
+                                text = stringResource(
+                                    R.string.console_started_at,
+                                    state.activeSessionStartedAt ?: state.currentTimeText,
+                                ),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
 
-                        Button(
-                            onClick = onEndTrip,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = AlertCoral.copy(alpha = 0.22f),
-                                contentColor = AlertCoral,
-                            ),
-                            border = BorderStroke(1.dp, AlertCoral.copy(alpha = 0.6f)),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                            modifier = Modifier.testTag("end_trip_button"),
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.PowerSettingsNew,
-                                contentDescription = null,
-                                modifier = Modifier.size(17.dp),
+                            CarEcosystemQuickBar(
+                                onOpenLauncher = onOpenCarLauncher,
+                                onOpenRadio = onOpenCarRadio,
+                                onOpenVoice = onOpenVoiceCall,
+                                isVoiceDucking = state.isVoiceDucking,
+                                compact = compactEcoBar,
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "Finalizar",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                            )
+
+                            Button(
+                                onClick = onEndTrip,
+                                shape = RoundedCornerShape(16.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = AlertCoral.copy(alpha = 0.22f),
+                                    contentColor = AlertCoral,
+                                ),
+                                border = BorderStroke(1.dp, AlertCoral.copy(alpha = 0.65f)),
+                                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                                modifier = Modifier
+                                    .height(56.dp)
+                                    .testTag("end_trip_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.PowerSettingsNew,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(20.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = stringResource(R.string.action_end_trip),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                )
+                            }
                         }
+                    }
+
+                    val availUpdate = state.updateState as? UpdateUiState.UpdateAvailable
+                    if (availUpdate != null) {
+                        UpdateAvailableBanner(
+                            release = availUpdate.release,
+                            onOpenUpdate = onOpenSettings,
+                        )
                     }
 
                     // CarPlay / Android Auto App Grid
@@ -324,9 +358,9 @@ private fun CarSideDock(
 ) {
     Surface(
         modifier = Modifier
-            .width(78.dp)
+            .width(86.dp)
             .fillMaxHeight(),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.90f),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.65f)),
     ) {
         Column(
@@ -421,17 +455,17 @@ private fun DockShortcutButton(
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         color = tint.copy(alpha = 0.22f),
         border = BorderStroke(1.dp, tint.copy(alpha = 0.45f)),
-        modifier = Modifier.size(50.dp),
+        modifier = Modifier.size(56.dp),
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
                 tint = tint,
-                modifier = Modifier.size(24.dp),
+                modifier = Modifier.size(26.dp),
             )
         }
     }
@@ -464,10 +498,10 @@ private fun PhoneBottomQuickDock(
             DockShortcutButton(Icons.Filled.Call, TilePhoneGreen, "Teléfono", onOpenPhone)
             Surface(
                 onClick = onBackToHub,
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = accentColor.copy(alpha = 0.22f),
                 border = BorderStroke(1.dp, accentColor.copy(alpha = 0.55f)),
-                modifier = Modifier.size(50.dp),
+                modifier = Modifier.size(56.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Text(
@@ -585,12 +619,15 @@ private fun MediaControlBar(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton(
                         onClick = onPrev,
-                        modifier = Modifier.testTag("media_prev_button"),
+                        modifier = Modifier
+                            .size(56.dp)
+                            .testTag("media_prev_button"),
                     ) {
                         Icon(
                             imageVector = Icons.Filled.SkipPrevious,
                             contentDescription = "Pista anterior",
                             tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(28.dp),
                         )
                     }
                     Surface(
@@ -598,7 +635,7 @@ private fun MediaControlBar(
                         shape = CircleShape,
                         color = accentColor,
                         modifier = Modifier
-                            .size(48.dp)
+                            .size(56.dp)
                             .testTag("media_play_pause_button"),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -606,17 +643,21 @@ private fun MediaControlBar(
                                 imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                                 contentDescription = if (isPlaying) "Pausar" else "Reproducir",
                                 tint = Color.White,
+                                modifier = Modifier.size(28.dp),
                             )
                         }
                     }
                     IconButton(
                         onClick = onNext,
-                        modifier = Modifier.testTag("media_next_button"),
+                        modifier = Modifier
+                            .size(56.dp)
+                            .testTag("media_next_button"),
                     ) {
                         Icon(
                             imageVector = Icons.Filled.SkipNext,
                             contentDescription = "Siguiente pista",
                             tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(28.dp),
                         )
                     }
                 }

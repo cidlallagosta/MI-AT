@@ -4,17 +4,25 @@ import android.app.Application
 import android.view.KeyEvent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.audio.CarAudioFocusHelper
+import com.example.autofix.AppUpdateManager
+import com.example.autofix.CrashRecoveryManager
+import com.example.autofix.ReleaseInfo
+import com.example.autofix.UpdateUiState
 import com.example.data.HardwareStatusMonitor
 import com.example.data.PreferencesRepository
 import com.example.model.AppScreen
+import com.example.power.AccSleepAndNetworkMonitor
 import com.example.model.AudioRoute
 import com.example.model.AuditEvent
 import com.example.model.AuditEventType
 import com.example.model.AutoLinkUiState
 import com.example.model.DisplayPreset
 import com.example.model.DockSide
+import com.example.model.LanguagePreference
 import com.example.model.LinkMode
 import com.example.model.ThemePreference
+import com.example.util.LocaleHelper
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,6 +45,20 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
         },
     )
 
+    private val audioFocusHelper = CarAudioFocusHelper(
+        context = application.applicationContext,
+        onStatusChange = { ducking ->
+            _uiState.update { it.copy(isVoiceDucking = ducking) }
+        },
+    )
+
+    private val accSleepMonitor = AccSleepAndNetworkMonitor(
+        context = application.applicationContext,
+        onAccSleep = { handleAccOffSleep() },
+        onAccWake = { handleAccOnWake() },
+        onNetworkChanged = { online -> handleNetworkStateChanged(online) },
+    )
+
     private val _uiState = MutableStateFlow(
         AutoLinkUiState(
             currentTimeText = formatClockNow(),
@@ -47,14 +69,43 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
     )
     val uiState: StateFlow<AutoLinkUiState> = _uiState.asStateFlow()
 
+    private var lastAutoUpdateCheckMs: Long = 0L
+
     init {
         hardwareMonitor.startListening()
+        accSleepMonitor.start()
+        val appCtx = getApplication<Application>().applicationContext
+        val safeModeOnBoot = CrashRecoveryManager.isSafeModeActive(appCtx)
+        val (lastSummary, lastTrace) = CrashRecoveryManager.getLastCrashInfo(appCtx)
+        val ghConfig = CrashRecoveryManager.getGitHubConfig()
+        val savedReports = CrashRecoveryManager.loadReports(appCtx)
+        val onlineNow = accSleepMonitor.isCurrentlyOnline()
+
+        _uiState.update { state ->
+            state.copy(
+                currentScreen = if (safeModeOnBoot) AppScreen.SAFE_MODE else AppScreen.HUB,
+                isSafeMode = safeModeOnBoot,
+                lastCrashSummary = lastSummary,
+                lastCrashTrace = lastTrace,
+                githubConfig = ghConfig,
+                crashReports = savedReports,
+                isOnline = onlineNow,
+            )
+        }
+
+        // Only clear the startup crash counter after staying alive cleanly for 8 seconds
+        if (!safeModeOnBoot) {
+            viewModelScope.launch {
+                delay(8_000L)
+                CrashRecoveryManager.markStartupHealthy(appCtx)
+            }
+        }
 
         viewModelScope.launch {
             val (persisted, existingLog) = repository.getSnapshot()
             val telemetry = hardwareMonitor.readTelemetry(persisted.preferredBtAddress)
 
-            // CORE PREMISE: Even if the previous trip used AutoLink5, NEVER auto-activate on launch.
+            // CORE PREMISE: Even if the previous trip used MI🤖AT, NEVER auto-activate on launch.
             val blockedLastTrip = persisted.lastTripWasActive && persisted.lastTripMode != null
             val initialMode = persisted.lastTripMode ?: LinkMode.ANDROID_AUTO
 
@@ -63,7 +114,7 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
                     selectedMode = initialMode,
                     isSessionActive = false,
                     activeMode = null,
-                    currentScreen = AppScreen.HUB,
+                    currentScreen = if (state.isSafeMode) AppScreen.SAFE_MODE else AppScreen.HUB,
                     lastTripResumeBlockedOnLaunch = blockedLastTrip,
                     settings = persisted,
                     telemetry = telemetry,
@@ -91,11 +142,19 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
             }
         }
 
-        // Lightweight clock & hardware telemetry refresh loop (never triggers activation)
+        // Check GitHub Releases silently at startup (never blocks UI or forces activation)
+        if (onlineNow && ghConfig.canCheckReleases) {
+            checkForUpdatesOnStartupOrReconnect()
+        }
+
+        // Lightweight clock & hardware telemetry refresh loop (pauses cleanly on ACC OFF)
         viewModelScope.launch {
             while (isActive) {
-                refreshTelemetry()
-                _uiState.update { it.copy(currentTimeText = formatClockNow()) }
+                if (!_uiState.value.isAccSleeping) {
+                    refreshTelemetry()
+                    refreshAutoFixReports()
+                    _uiState.update { it.copy(currentTimeText = formatClockNow()) }
+                }
                 delay(5_000L)
             }
         }
@@ -104,6 +163,96 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
     override fun onCleared() {
         super.onCleared()
         hardwareMonitor.stopListening()
+        accSleepMonitor.stop()
+        audioFocusHelper.release()
+    }
+
+    private fun handleAccOffSleep() {
+        if (_uiState.value.isAccSleeping) return
+        _uiState.update { it.copy(isAccSleeping = true) }
+        hardwareMonitor.stopListening()
+        audioFocusHelper.stopSpeakingAndReleaseFocus()
+        logEvent(
+            AuditEventType.SYSTEM_INFO,
+            "ACC OFF · Sensores y audio en pausa para ahorrar batería."
+        )
+    }
+
+    private fun handleAccOnWake() {
+        if (!_uiState.value.isAccSleeping) return
+        val onlineNow = accSleepMonitor.isCurrentlyOnline()
+        _uiState.update {
+            it.copy(
+                isAccSleeping = false,
+                isOnline = onlineNow,
+                currentTimeText = formatClockNow(),
+            )
+        }
+        hardwareMonitor.startListening()
+        refreshTelemetry()
+        CrashRecoveryManager.enqueueUploadWorker(getApplication<Application>().applicationContext)
+        if (onlineNow) {
+            checkForUpdatesOnStartupOrReconnect()
+        }
+        logEvent(
+            AuditEventType.SYSTEM_INFO,
+            "ACC ON · Monitor reanudado (sesión sigue estrictamente manual)."
+        )
+    }
+
+    private fun handleNetworkStateChanged(online: Boolean) {
+        _uiState.update { it.copy(isOnline = online) }
+        refreshTelemetry()
+        if (online && !_uiState.value.isAccSleeping) {
+            CrashRecoveryManager.enqueueUploadWorker(getApplication<Application>().applicationContext)
+            checkForUpdatesOnStartupOrReconnect()
+            logEvent(AuditEventType.SYSTEM_INFO, "Red reconectada · Cola de reportes y Releases verificados.")
+        }
+    }
+
+    private fun checkForUpdatesOnStartupOrReconnect() {
+        val cfg = CrashRecoveryManager.getGitHubConfig()
+        if (!cfg.canCheckReleases) return
+        val now = System.currentTimeMillis()
+        if (now - lastAutoUpdateCheckMs < 15 * 60_000L) return
+        lastAutoUpdateCheckMs = now
+        viewModelScope.launch {
+            AppUpdateManager.checkLatestRelease().onSuccess { release ->
+                if (release.isNewerThanCurrent && release.apkDownloadUrl != null) {
+                    _uiState.update { it.copy(updateState = UpdateUiState.UpdateAvailable(release)) }
+                }
+            }
+        }
+    }
+
+    fun requestVoiceFocusBriefly() {
+        audioFocusHelper.requestDuckingFocus()
+        viewModelScope.launch {
+            delay(2_500L)
+            audioFocusHelper.abandonFocus()
+        }
+    }
+
+    fun speakIfEnabled(message: String) {
+        if (!_uiState.value.settings.voiceAnnouncementsEnabled) return
+        if (_uiState.value.isAccSleeping) return
+        val locale = LocaleHelper.resolveLocale(_uiState.value.settings.languagePreference)
+        audioFocusHelper.speakAnnouncement(message, locale)
+    }
+
+    fun testVoiceAudioFocus() {
+        val locale = LocaleHelper.resolveLocale(_uiState.value.settings.languagePreference)
+        val msg = if (locale.language == "en") {
+            "Audio focus test active. Radio volume temporarily lowered."
+        } else {
+            "Prueba de foco de audio activa. Atenuando radio o música del coche."
+        }
+        audioFocusHelper.speakAnnouncement(msg, locale)
+        showSnackbar("Foco de audio temporal (ducking) solicitado al MCU")
+    }
+
+    fun updateVoiceAnnouncements(enabled: Boolean) {
+        viewModelScope.launch { repository.updateVoiceAnnouncements(enabled) }
     }
 
     /**
@@ -171,6 +320,7 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
                 message = "Activación manual de ${mode.shortLabel} confirmada en pantalla."
             )
         }
+        speakIfEnabled("${mode.shortLabel} activado manualmente.")
     }
 
     fun deactivateSessionAndReturnToStandby() {
@@ -189,6 +339,7 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
             type = AuditEventType.MANUAL_DEACTIVATION,
             message = "Sesión ${previous.shortLabel} finalizada. Auto-inicio desactivado."
         )
+        speakIfEnabled("Sesión finalizada. En espera manual.")
     }
 
     fun navigateTo(screen: AppScreen) {
@@ -211,6 +362,7 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
             AppScreen.DIAGNOSTICS -> if (state.isSessionActive) AppScreen.ACTIVE_CONSOLE else AppScreen.HUB
             AppScreen.ACTIVE_CONSOLE -> AppScreen.HUB
             AppScreen.HUB -> AppScreen.HUB
+            AppScreen.SAFE_MODE -> AppScreen.SAFE_MODE
         }
         _uiState.update { it.copy(currentScreen = previous) }
     }
@@ -248,6 +400,11 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
 
     fun updateThemePreference(pref: ThemePreference) {
         viewModelScope.launch { repository.updateThemePreference(pref) }
+    }
+
+    fun updateLanguagePreference(pref: LanguagePreference) {
+        LocaleHelper.syncSystemPerAppLocale(getApplication<Application>().applicationContext, pref)
+        viewModelScope.launch { repository.updateLanguagePreference(pref) }
     }
 
     fun updateDockSide(side: DockSide) {
@@ -312,6 +469,129 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
 
     fun clearSnackbar() {
         _uiState.update { it.copy(statusSnackbar = null) }
+    }
+
+    fun refreshAutoFixReports() {
+        val appCtx = getApplication<Application>().applicationContext
+        _uiState.update {
+            it.copy(
+                githubConfig = CrashRecoveryManager.getGitHubConfig(),
+                crashReports = CrashRecoveryManager.loadReports(appCtx),
+            )
+        }
+    }
+
+    fun exitSafeMode() {
+        val appCtx = getApplication<Application>().applicationContext
+        CrashRecoveryManager.exitSafeMode(appCtx)
+        _uiState.update {
+            it.copy(
+                isSafeMode = false,
+                currentScreen = AppScreen.HUB,
+                isSessionActive = false,
+                activeMode = null,
+                statusSnackbar = "Modo Seguro desactivado · Arranque en espera manual",
+            )
+        }
+    }
+
+    fun sendTestAutoFixReport() {
+        val appCtx = getApplication<Application>().applicationContext
+        val record = CrashRecoveryManager.queueManualOrTestReport(
+            context = appCtx,
+            title = "[Prueba Auto-Fix] Verificación desde MI🤖AT",
+            note = "Reporte de prueba solicitado manualmente desde Ajustes para validar el flujo auto-fix.",
+        )
+        refreshAutoFixReports()
+        val msg = if (CrashRecoveryManager.getGitHubConfig().canReportIssues) {
+            "Reporte #${record.id} en cola para GitHub Issues (etiqueta auto-fix)"
+        } else {
+            "Guardado localmente: configura GITHUB_AUTO_FIX_TOKEN y GITHUB_REPO_SLUG en Secrets"
+        }
+        showSnackbar(msg)
+    }
+
+    fun retryAutoFixReports() {
+        val appCtx = getApplication<Application>().applicationContext
+        CrashRecoveryManager.retryFailedReports(appCtx)
+        refreshAutoFixReports()
+        showSnackbar(
+            if (CrashRecoveryManager.getGitHubConfig().canReportIssues) {
+                "Reintentando envío de reportes en segundo plano…"
+            } else {
+                "Falta configurar GITHUB_AUTO_FIX_TOKEN y GITHUB_REPO_SLUG"
+            }
+        )
+    }
+
+    fun checkForUpdates() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(updateState = UpdateUiState.Checking) }
+            AppUpdateManager.checkLatestRelease()
+                .onSuccess { release ->
+                    val next = if (release.isNewerThanCurrent && release.apkDownloadUrl != null) {
+                        UpdateUiState.UpdateAvailable(release)
+                    } else if (release.isNewerThanCurrent) {
+                        UpdateUiState.Error("Hay un release (${release.tagName}) sin archivo APK adjunto.")
+                    } else {
+                        UpdateUiState.UpToDate(release.tagName)
+                    }
+                    _uiState.update { it.copy(updateState = next) }
+                }
+                .onFailure { err ->
+                    _uiState.update {
+                        it.copy(
+                            updateState = UpdateUiState.Error(
+                                err.message ?: "No se pudo comprobar actualizaciones."
+                            )
+                        )
+                    }
+                }
+        }
+    }
+
+    fun downloadUpdate(release: ReleaseInfo) {
+        val appCtx = getApplication<Application>().applicationContext
+        viewModelScope.launch {
+            _uiState.update { it.copy(updateState = UpdateUiState.Downloading(release, 0)) }
+            AppUpdateManager.downloadApk(
+                context = appCtx,
+                release = release,
+                onProgress = { pct ->
+                    _uiState.update {
+                        it.copy(updateState = UpdateUiState.Downloading(release, pct))
+                    }
+                },
+            ).onSuccess { file ->
+                _uiState.update {
+                    it.copy(
+                        updateState = UpdateUiState.ReadyToInstall(release, file.absolutePath),
+                        statusSnackbar = "APK ${release.tagName} descargado y listo para instalar",
+                    )
+                }
+            }.onFailure { err ->
+                _uiState.update {
+                    it.copy(
+                        updateState = UpdateUiState.Error(
+                            err.message ?: "Error al descargar el APK."
+                        )
+                    )
+                }
+            }
+        }
+    }
+
+    fun installDownloadedApk(filePath: String) {
+        val appCtx = getApplication<Application>().applicationContext
+        AppUpdateManager.launchApkInstaller(appCtx, java.io.File(filePath))
+            .onSuccess { launched ->
+                if (!launched) {
+                    showSnackbar("Concede permiso de instalación para MI🤖AT y vuelve a pulsar Instalar")
+                }
+            }
+            .onFailure { err ->
+                showSnackbar(err.message ?: "No se pudo iniciar el instalador del APK")
+            }
     }
 
     private fun logEvent(type: AuditEventType, message: String) {

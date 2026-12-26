@@ -1,5 +1,9 @@
 package com.example.model
 
+import com.example.autofix.CrashReportRecord
+import com.example.autofix.GitHubConfigStatus
+import com.example.autofix.UpdateUiState
+
 enum class LinkMode(
     val title: String,
     val badge: String,
@@ -45,12 +49,18 @@ enum class AppScreen {
     ACTIVE_CONSOLE,
     SETTINGS,
     DIAGNOSTICS,
+    SAFE_MODE,
 }
 
 enum class ThemePreference(val label: String) {
     DARK("Nocturno"),
     LIGHT("Diurno"),
     SYSTEM("Sistema"),
+}
+
+enum class LanguagePreference {
+    SPANISH,
+    SYSTEM_DEFAULT,
 }
 
 enum class DockSide(val label: String) {
@@ -122,12 +132,14 @@ data class PersistedSettings(
     val preferredBtAddress: String = "",
     val preferredBtName: String = "",
     val themePreference: ThemePreference = ThemePreference.DARK,
+    val languagePreference: LanguagePreference = LanguagePreference.SPANISH,
     val dockSide: DockSide = DockSide.LEFT,
     val audioRoute: AudioRoute = AudioRoute.BLUETOOTH_A2DP,
     val displayPreset: DisplayPreset = DisplayPreset.ORIGINAL,
     val keepScreenOnWhileActive: Boolean = true,
     val recommend5GhzHotspot: Boolean = true,
     val notifyUsbOnly: Boolean = true,
+    val voiceAnnouncementsEnabled: Boolean = true,
 )
 
 data class AutoLinkUiState(
@@ -145,4 +157,17 @@ data class AutoLinkUiState(
     val statusSnackbar: String? = null,
     val showBtPickerDialog: Boolean = false,
     val isPlayingIndicator: Boolean = false,
+    val isSafeMode: Boolean = false,
+    val lastCrashSummary: String = "",
+    val lastCrashTrace: String = "",
+    val githubConfig: GitHubConfigStatus = GitHubConfigStatus(
+        repoSlug = "",
+        isRepoConfigured = false,
+        isTokenConfigured = false,
+    ),
+    val crashReports: List<CrashReportRecord> = emptyList(),
+    val updateState: UpdateUiState = UpdateUiState.Idle,
+    val isAccSleeping: Boolean = false,
+    val isOnline: Boolean = true,
+    val isVoiceDucking: Boolean = false,
 )

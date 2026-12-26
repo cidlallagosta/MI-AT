@@ -27,6 +27,8 @@ import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.BatteryStd
 import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.Cast
+import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.outlined.PowerSettingsNew
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Usb
 import androidx.compose.material.icons.outlined.Wifi
@@ -44,8 +46,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.model.AutoLinkUiState
 import com.example.ui.theme.ActiveEmerald
 import com.example.ui.theme.ElectricBlue
@@ -84,7 +88,7 @@ fun DiagnosticsScreen(
                 )
             }
             Text(
-                text = "Estado de conexión",
+                text = stringResource(R.string.diagnostics_title),
                 style = MaterialTheme.typography.headlineSmall,
                 modifier = Modifier.weight(1f),
             )
@@ -161,6 +165,26 @@ fun DiagnosticsScreen(
                     primaryValue = "${t.batteryPercent}% · " + if (t.isCharging) "Cargando" else "En descarga",
                     detail = "Proyección y espejo consumen más energía; en viajes largos conviene cable USB.",
                     progress = (t.batteryPercent.coerceIn(0, 100)) / 100f,
+                )
+
+                TelemetryCard(
+                    title = "Energía ACC, red y foco de audio",
+                    icon = Icons.Outlined.PowerSettingsNew,
+                    accent = if (state.isAccSleeping) MirrorAmber else ActiveEmerald,
+                    primaryValue = (if (state.isAccSleeping) "ACC OFF (En suspensión)" else "ACC ON (Activo)") +
+                        " · " + (if (state.isOnline) "Red conectada" else "Sin red"),
+                    detail = "Foco de voz MCU (MAY_DUCK): " +
+                        (if (state.isVoiceDucking) "Atenuando radio ahora" else "En espera") +
+                        "\nAl quitar el contacto se pausan lecturas y audio; al volver ACC ON y red se reanuda el monitoreo pasivo y la comprobación de APK.",
+                )
+
+                TelemetryCard(
+                    title = "Perfil de hardware del coche",
+                    icon = Icons.Outlined.Memory,
+                    accent = ElectricBlue,
+                    primaryValue = "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE}",
+                    detail = "ABIs: ${android.os.Build.SUPPORTED_ABIS.joinToString(", ")}\n" +
+                        "Sin dependencia obligatoria de Google Play Services (compatible con SPRD s9863a1h10_Natv / XYAuto / Topway / FYT).",
                 )
 
                 OutlinedButton(

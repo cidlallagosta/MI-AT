@@ -54,16 +54,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.autofix.UpdateUiState
 import com.example.model.AutoLinkUiState
 import com.example.model.LinkMode
 import com.example.ui.components.BundledArtworkImage
+import com.example.ui.components.CarEcosystemQuickBar
 import com.example.ui.components.CockpitStatusPill
 import com.example.ui.components.MirrorTogglePill
 import com.example.ui.components.ModeSegmentButton
+import com.example.ui.components.UpdateAvailableBanner
 import com.example.ui.components.ZLinkFabCluster
 import com.example.ui.theme.ActiveEmerald
 import com.example.ui.theme.ElectricBlue
@@ -82,6 +86,9 @@ fun HubScreen(
     onOpenBtPicker: () -> Unit,
     onOpenWifiSettings: () -> Unit,
     onOpenCastSettings: () -> Unit,
+    onOpenCarLauncher: () -> Unit,
+    onOpenCarRadio: () -> Unit,
+    onOpenVoiceCall: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val isMirror = state.selectedMode.isMirror
@@ -119,21 +126,36 @@ fun HubScreen(
                 .windowInsetsPadding(WindowInsets.safeDrawing),
         ) {
             val isLandscapeWide = maxWidth >= 680.dp
+            val compactEcoBar = maxWidth < 880.dp
 
             Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(horizontal = 20.dp, vertical = 14.dp),
             ) {
-                // Top Z-link5 style header bar
+                // Top Z-link5 style header bar + discreet car ecosystem quick access
                 HubTopBar(
                     state = state,
                     modeAccent = modeAccent,
+                    compactEcoBar = compactEcoBar,
                     onOpenBtPicker = onOpenBtPicker,
                     onOpenDiagnostics = onOpenDiagnostics,
+                    onOpenCarLauncher = onOpenCarLauncher,
+                    onOpenCarRadio = onOpenCarRadio,
+                    onOpenVoiceCall = onOpenVoiceCall,
                 )
 
-                Spacer(modifier = Modifier.height(14.dp))
+                // Startup GitHub Releases APK update banner
+                val availUpdate = state.updateState as? UpdateUiState.UpdateAvailable
+                if (availUpdate != null) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    UpdateAvailableBanner(
+                        release = availUpdate.release,
+                        onOpenUpdate = onOpenSettings,
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(10.dp))
 
                 // Main content area: adapts cleanly between car landscape screen and phone portrait
                 if (isLandscapeWide) {
@@ -250,7 +272,7 @@ fun HubScreen(
                                     text = if (state.telemetry.wifiConnected) {
                                         state.telemetry.wifiBandLabel
                                     } else {
-                                        "Se recomienda Wi-Fi 5G"
+                                        stringResource(R.string.wifi_5g_hint)
                                     },
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onSurface,
@@ -276,8 +298,12 @@ fun HubScreen(
 private fun HubTopBar(
     state: AutoLinkUiState,
     modeAccent: Color,
+    compactEcoBar: Boolean,
     onOpenBtPicker: () -> Unit,
     onOpenDiagnostics: () -> Unit,
+    onOpenCarLauncher: () -> Unit,
+    onOpenCarRadio: () -> Unit,
+    onOpenVoiceCall: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -314,9 +340,9 @@ private fun HubTopBar(
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = if (state.isSessionActive) {
-                    "Sesión activa desde ${state.activeSessionStartedAt ?: "--:--"}"
+                    stringResource(R.string.status_active_since, state.activeSessionStartedAt ?: "--:--")
                 } else {
-                    "En espera · Solo se activa si lo seleccionas"
+                    stringResource(R.string.status_standby)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = if (state.isSessionActive) ActiveEmerald else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -329,25 +355,35 @@ private fun HubTopBar(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            CarEcosystemQuickBar(
+                onOpenLauncher = onOpenCarLauncher,
+                onOpenRadio = onOpenCarRadio,
+                onOpenVoice = onOpenVoiceCall,
+                isVoiceDucking = state.isVoiceDucking,
+                compact = compactEcoBar,
+            )
+
             CockpitStatusPill(
                 label = if (state.telemetry.connectedBtName != null) {
                     state.telemetry.connectedBtName
                 } else {
                     "BT: ${state.telemetry.btAdapterName}"
-                }.take(16),
+                }.take(12),
                 accentColor = if (state.telemetry.btEnabled) modeAccent else MaterialTheme.colorScheme.onSurfaceVariant,
                 icon = Icons.Outlined.Bluetooth,
                 onClick = onOpenBtPicker,
-                modifier = Modifier.testTag("bt_status_pill"),
+                modifier = Modifier
+                    .height(56.dp)
+                    .testTag("bt_status_pill"),
             )
 
             Surface(
                 onClick = onOpenDiagnostics,
                 shape = CircleShape,
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.90f),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier
-                    .size(48.dp)
+                    .size(56.dp)
                     .testTag("hub_diagnostics_button"),
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -590,7 +626,11 @@ private fun ConnectionVisualStage(
                 }
 
                 Text(
-                    text = currentMode.instruction,
+                    text = when (currentMode) {
+                        LinkMode.ANDROID_AUTO -> stringResource(R.string.hub_instruction_auto)
+                        LinkMode.WIRED_MIRROR -> stringResource(R.string.hub_instruction_usb)
+                        LinkMode.WIRELESS_MIRROR -> stringResource(R.string.hub_instruction_wifi)
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -640,9 +680,9 @@ private fun ManualActivationPanel(
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = if (state.lastTripResumeBlockedOnLaunch && !state.isSessionActive) {
-                            "Auto-inicio del último viaje bloqueado"
+                            stringResource(R.string.policy_blocked_title)
                         } else {
-                            "Activación exclusivamente manual"
+                            stringResource(R.string.policy_banner_title)
                         },
                         style = MaterialTheme.typography.titleSmall,
                         color = ActiveEmerald,
@@ -652,9 +692,13 @@ private fun ManualActivationPanel(
                             state.settings.lastTripMode != null &&
                             !state.isSessionActive
                         ) {
-                            "Último viaje: ${state.settings.lastTripMode.shortLabel} (${state.settings.lastTripTimestamp ?: "reciente"}). No se reactiva solo."
+                            stringResource(
+                                R.string.policy_blocked_subtitle,
+                                state.settings.lastTripMode.shortLabel,
+                                state.settings.lastTripTimestamp ?: "—",
+                            )
                         } else {
-                            "Nunca se inicia por Bluetooth ni USB. Solo se activa si pulsas el botón en esta pantalla."
+                            stringResource(R.string.policy_banner_subtitle)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f),
@@ -663,44 +707,47 @@ private fun ManualActivationPanel(
             }
         }
 
-        // Quick 3-mode selector tabs
+        // Quick 3-mode selector tabs (>= 56dp driving touch height)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             ModeSegmentButton(
-                label = "Auto",
+                label = stringResource(R.string.tab_auto),
                 icon = Icons.Outlined.DirectionsCar,
                 selected = state.selectedMode == LinkMode.ANDROID_AUTO,
                 accentColor = ElectricBlue,
                 onClick = { onSelectMode(LinkMode.ANDROID_AUTO) },
                 modifier = Modifier
                     .weight(1f)
+                    .height(56.dp)
                     .testTag("mode_tab_auto"),
             )
             ModeSegmentButton(
-                label = "USB",
+                label = stringResource(R.string.tab_usb),
                 icon = Icons.Outlined.Usb,
                 selected = state.selectedMode == LinkMode.WIRED_MIRROR,
                 accentColor = MirrorAmber,
                 onClick = { onSelectMode(LinkMode.WIRED_MIRROR) },
                 modifier = Modifier
                     .weight(1f)
+                    .height(56.dp)
                     .testTag("mode_tab_usb"),
             )
             ModeSegmentButton(
-                label = "Wi-Fi",
+                label = stringResource(R.string.tab_wifi),
                 icon = Icons.Outlined.Wifi,
                 selected = state.selectedMode == LinkMode.WIRELESS_MIRROR,
                 accentColor = MirrorAmber,
                 onClick = { onSelectMode(LinkMode.WIRELESS_MIRROR) },
                 modifier = Modifier
                     .weight(1f)
+                    .height(56.dp)
                     .testTag("mode_tab_wifi"),
             )
         }
 
-        // PRIMARY MANUAL ACTIVATION CTA
+        // PRIMARY MANUAL ACTIVATION CTA (>= 60dp height for effortless driving tap)
         if (state.isSessionActive) {
             Button(
                 onClick = onResumeActiveConsole,
@@ -712,16 +759,20 @@ private fun ManualActivationPanel(
                 contentPadding = PaddingValues(vertical = 16.dp, horizontal = 20.dp),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .height(60.dp)
                     .testTag("open_active_console_button"),
             ) {
                 Icon(
                     imageVector = Icons.Filled.PlayArrow,
                     contentDescription = null,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(24.dp),
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Volver a consola (${state.activeMode?.shortLabel ?: state.selectedMode.shortLabel})",
+                    text = stringResource(
+                        R.string.action_resume_console,
+                        state.activeMode?.shortLabel ?: state.selectedMode.shortLabel,
+                    ),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
@@ -734,19 +785,20 @@ private fun ManualActivationPanel(
                     containerColor = accentColor,
                     contentColor = Color.White,
                 ),
-                contentPadding = PaddingValues(vertical = 17.dp, horizontal = 20.dp),
+                contentPadding = PaddingValues(vertical = 16.dp, horizontal = 20.dp),
                 modifier = Modifier
                     .fillMaxWidth()
+                    .height(60.dp)
                     .testTag("manual_activate_button"),
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Lock,
                     contentDescription = null,
-                    modifier = Modifier.size(20.dp),
+                    modifier = Modifier.size(22.dp),
                 )
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
-                    text = "Activar ${state.selectedMode.shortLabel} ahora",
+                    text = stringResource(R.string.action_activate_mode, state.selectedMode.shortLabel),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
@@ -771,7 +823,7 @@ private fun ManualActivationPanel(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Abrir proyección de pantalla del sistema (Cast)",
+                    text = stringResource(R.string.action_open_cast),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurface,
                 )

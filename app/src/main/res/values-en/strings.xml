@@ -1,0 +1,93 @@
+<resources>
+    <string name="app_name">MI🤖AT</string>
+
+    <!-- Manual policy / Hub -->
+    <string name="policy_banner_title">Manual activation only</string>
+    <string name="policy_banner_subtitle">Never starts automatically via Bluetooth or USB. Only activates when you tap the button on this screen.</string>
+    <string name="policy_blocked_title">Last trip auto-start blocked</string>
+    <string name="policy_blocked_subtitle">Last trip: %1$s (%2$s). Will not auto-resume.</string>
+    <string name="status_standby">Standby · Only activates when selected</string>
+    <string name="status_active_since">Active session since %1$s</string>
+    <string name="status_link_active">LINK ACTIVE</string>
+    <string name="status_manual_wait">MANUAL STANDBY</string>
+    <string name="mode_android_auto">Android Auto</string>
+    <string name="mode_wired_mirror">USB Mirror</string>
+    <string name="mode_wireless_mirror">Wi-Fi Mirror</string>
+    <string name="tab_auto">Auto</string>
+    <string name="tab_usb">USB</string>
+    <string name="tab_wifi">Wi-Fi</string>
+    <string name="action_activate_mode">Activate %1$s now</string>
+    <string name="action_resume_console">Return to console (%1$s)</string>
+    <string name="action_open_cast">Open system screen Cast settings</string>
+    <string name="wifi_5g_hint">5G Wi-Fi recommended</string>
+    <string name="mirror_switch_to_usb">Switch to USB Mirror</string>
+    <string name="mirror_switch_to_wireless">Wireless Mirror</string>
+    <string name="usb_connected_count">USB connected (%1$d)</string>
+    <string name="usb_not_connected">No USB cable</string>
+    <string name="hub_instruction_auto">Pair your phone via USB or Bluetooth and tap Activate whenever you want to launch the console.</string>
+    <string name="hub_instruction_usb">Plug in your USB cable to prepare the display and tap Activate to start mirroring.</string>
+    <string name="hub_instruction_wifi">Use a 5 GHz Wi-Fi network or Cast projection and tap Activate when ready.</string>
+
+    <!-- Active Console -->
+    <string name="console_active_suffix">%1$s · Active</string>
+    <string name="console_started_at">Started manually at %1$s</string>
+    <string name="action_end_trip">End trip</string>
+    <string name="tile_phone">Phone</string>
+    <string name="tile_maps">Maps</string>
+    <string name="tile_music">Music</string>
+    <string name="tile_messages">Messages</string>
+    <string name="tile_now_playing">Now Playing</string>
+    <string name="tile_cast">Cast Mirror</string>
+    <string name="tile_calendar">Calendar</string>
+    <string name="tile_android_auto">Android Auto</string>
+    <string name="tile_status">Status</string>
+    <string name="tile_settings">Settings</string>
+    <string name="media_controls_title">Media Controls</string>
+    <string name="media_output_label">Output: %1$s</string>
+
+    <!-- Settings -->
+    <string name="settings_title">MI🤖AT Settings</string>
+    <string name="settings_manual_badge">MANUAL</string>
+    <string name="settings_policy_locked">Permanently locked</string>
+    <string name="settings_policy_body">MI🤖AT will never resume or auto-start on its own, even if it was used on the last car trip or your Bluetooth/USB reconnects automatically.</string>
+    <string name="settings_test_reconnect">Test auto-start block (BT)</string>
+    <string name="settings_section_connection">Connection &amp; vehicle</string>
+    <string name="settings_section_display">Display &amp; driving</string>
+    <string name="settings_section_theme_audio">Language, theme &amp; audio</string>
+    <string name="settings_language_title">App language</string>
+    <string name="settings_language_subtitle">Primary: Spanish · Secondary: system default</string>
+    <string name="lang_spanish">Spanish</string>
+    <string name="lang_system">System</string>
+    <string name="settings_theme_title">Cabin appearance</string>
+    <string name="settings_audio_title">Audio channel</string>
+    <string name="settings_audit_title">Activation log</string>
+    <string name="settings_clear_log">Clear</string>
+    <string name="settings_audit_empty">No events yet. Every manual activation and blocked auto-start attempt will appear here.</string>
+
+    <!-- Updates & Auto-fix -->
+    <string name="updates_title">Updates &amp; auto-repair</string>
+    <string name="updates_version_installed">Installed version: v%1$s (build %2$d)</string>
+    <string name="updates_check_button">Check GitHub Releases for updates</string>
+    <string name="updates_checking">Checking latest GitHub Release…</string>
+    <string name="updates_up_to_date">Up to date (%1$s)</string>
+    <string name="updates_test_autofix">Test auto-fix report</string>
+    <string name="updates_retry">Retry</string>
+
+    <!-- Diagnostics / Safe Mode -->
+    <string name="diagnostics_title">Connection status</string>
+    <string name="safe_mode_title">Safe Mode enabled</string>
+    <string name="safe_mode_subtitle">Repeated startup crashes were detected in MI🤖AT.</string>
+    <string name="safe_mode_retry_autofix">Resend auto-fix report to GitHub</string>
+    <string name="safe_mode_check_updates">Check for a fix update</string>
+    <string name="safe_mode_exit">Exit Safe Mode and launch normally</string>
+
+    <!-- Common actions & accessibility -->
+    <string name="action_back">Back</string>
+    <string name="action_settings">Settings</string>
+    <string name="action_switch_mode">Switch mode</string>
+    <string name="action_open_wifi">Configure 5G Wi-Fi</string>
+    <string name="action_open_bt">Bluetooth devices</string>
+    <string name="cd_app_logo">MI🤖AT Icon</string>
+    <string name="cd_hero_background">Automotive dashboard background</string>
+    <string name="cd_mirror_illustration">Wireless phone-to-car mirroring illustration</string>
+</resources>

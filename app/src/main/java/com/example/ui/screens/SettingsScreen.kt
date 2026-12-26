@@ -61,7 +61,13 @@ import com.example.model.AuditEventType
 import com.example.model.AutoLinkUiState
 import com.example.model.DisplayPreset
 import com.example.model.DockSide
+import androidx.compose.ui.res.stringResource
+import androidx.compose.material.icons.outlined.Language
+import com.example.R
+import com.example.autofix.ReleaseInfo
+import com.example.model.LanguagePreference
 import com.example.model.ThemePreference
+import com.example.ui.components.AutoFixAndUpdatesCard
 import com.example.ui.theme.ActiveEmerald
 import com.example.ui.theme.AlertCoral
 import com.example.ui.theme.ElectricBlue
@@ -75,13 +81,21 @@ fun SettingsScreen(
     onOpenHotspotSettings: () -> Unit,
     onSimulateReconnectTest: () -> Unit,
     onSelectTheme: (ThemePreference) -> Unit,
+    onSelectLanguage: (LanguagePreference) -> Unit,
     onSelectDockSide: (DockSide) -> Unit,
     onSelectAudioRoute: (AudioRoute) -> Unit,
     onSelectDisplayPreset: (DisplayPreset) -> Unit,
     onToggleKeepScreenOn: (Boolean) -> Unit,
     onToggleRecommend5Ghz: (Boolean) -> Unit,
     onToggleNotifyUsbOnly: (Boolean) -> Unit,
+    onToggleVoiceAnnouncements: (Boolean) -> Unit,
+    onTestVoiceAudioFocus: () -> Unit,
     onClearAuditLog: () -> Unit,
+    onCheckUpdates: () -> Unit,
+    onDownloadUpdate: (ReleaseInfo) -> Unit,
+    onInstallUpdate: (String) -> Unit,
+    onSendTestAutoFixReport: () -> Unit,
+    onRetryAutoFixReports: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     BackHandler { onBack() }
@@ -110,7 +124,7 @@ fun SettingsScreen(
                 )
             }
             Text(
-                text = "Ajustes de MI🤖AT",
+                text = stringResource(R.string.settings_title),
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.weight(1f),
@@ -122,7 +136,7 @@ fun SettingsScreen(
                 modifier = Modifier.padding(end = 12.dp),
             ) {
                 Text(
-                    text = "MANUAL",
+                    text = stringResource(R.string.settings_manual_badge),
                     style = MaterialTheme.typography.labelSmall,
                     color = ActiveEmerald,
                     fontWeight = FontWeight.Bold,
@@ -226,6 +240,18 @@ fun SettingsScreen(
                     }
                 }
 
+                // 1.5 UPDATES & AUTO-FIX INFRASTRUCTURE
+                item {
+                    AutoFixAndUpdatesCard(
+                        state = state,
+                        onCheckUpdates = onCheckUpdates,
+                        onDownloadUpdate = onDownloadUpdate,
+                        onInstallUpdate = onInstallUpdate,
+                        onSendTestReport = onSendTestAutoFixReport,
+                        onRetryReports = onRetryAutoFixReports,
+                    )
+                }
+
                 // 2. CONNECTION & VEHICLE
                 item {
                     SettingsSectionCard(title = "Conexión y vehículo", icon = Icons.Outlined.Bluetooth) {
@@ -313,11 +339,59 @@ fun SettingsScreen(
                     }
                 }
 
-                // 4. THEME & AUDIO
+                // 4. LANGUAGE, THEME & AUDIO
                 item {
-                    SettingsSectionCard(title = "Tema y audio", icon = Icons.Outlined.Palette) {
+                    SettingsSectionCard(
+                        title = stringResource(R.string.settings_section_theme_audio),
+                        icon = Icons.Outlined.Palette,
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Language,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Text(
+                                text = stringResource(R.string.settings_language_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
                         Text(
-                            text = "Apariencia de cabina",
+                            text = stringResource(R.string.settings_language_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(
+                                selected = state.settings.languagePreference == LanguagePreference.SPANISH,
+                                onClick = { onSelectLanguage(LanguagePreference.SPANISH) },
+                                label = { Text(stringResource(R.string.lang_spanish)) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = ActiveEmerald.copy(alpha = 0.24f),
+                                    selectedLabelColor = MaterialTheme.colorScheme.onSurface,
+                                ),
+                                modifier = Modifier.testTag("lang_chip_spanish"),
+                            )
+                            FilterChip(
+                                selected = state.settings.languagePreference == LanguagePreference.SYSTEM_DEFAULT,
+                                onClick = { onSelectLanguage(LanguagePreference.SYSTEM_DEFAULT) },
+                                label = { Text(stringResource(R.string.lang_system)) },
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = ElectricBlue.copy(alpha = 0.24f),
+                                    selectedLabelColor = MaterialTheme.colorScheme.onSurface,
+                                ),
+                                modifier = Modifier.testTag("lang_chip_system"),
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(6.dp))
+                        Text(
+                            text = stringResource(R.string.settings_theme_title),
                             style = MaterialTheme.typography.titleSmall,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
@@ -373,6 +447,35 @@ fun SettingsScreen(
                                     ),
                                 )
                             }
+                        }
+
+                        Spacer(modifier = Modifier.height(6.dp))
+                        SettingsToggleRow(
+                            title = "Avisos por voz (atenuación MCU)",
+                            subtitle = "Usa AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK para bajar la radio al hablar",
+                            checked = state.settings.voiceAnnouncementsEnabled,
+                            onCheckedChange = onToggleVoiceAnnouncements,
+                        )
+                        OutlinedButton(
+                            onClick = onTestVoiceAudioFocus,
+                            shape = RoundedCornerShape(14.dp),
+                            border = BorderStroke(
+                                1.dp,
+                                if (state.isVoiceDucking) ActiveEmerald else ElectricBlue.copy(alpha = 0.7f),
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(56.dp)
+                                .testTag("test_audio_focus_button"),
+                        ) {
+                            Text(
+                                text = if (state.isVoiceDucking) {
+                                    "Atenuando radio / emitiendo aviso..."
+                                } else {
+                                    "Probar aviso de voz y foco de audio"
+                                },
+                                color = if (state.isVoiceDucking) ActiveEmerald else ElectricBlue,
+                            )
                         }
                     }
                 }

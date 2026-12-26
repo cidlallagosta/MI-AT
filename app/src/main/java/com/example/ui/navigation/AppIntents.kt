@@ -82,6 +82,65 @@ object AppIntents {
             launchSafe(context, Intent(Settings.ACTION_WIFI_SETTINGS))
     }
 
+    /**
+     * Returns to CAR-LAUNCHER-V2, stock XYAuto/Topway/FYT launcher, or Android HOME.
+     */
+    fun openCarLauncher(context: Context): Boolean {
+        val knownLaunchers = listOf(
+            "com.carlauncher.v2",
+            "com.aistudio.carlauncher.v2",
+            "com.xyauto.launcher",
+            "com.tw.carlauncher",
+            "com.syu.launcher",
+            "com.ts.launcher",
+        )
+        for (pkg in knownLaunchers) {
+            val intent = context.packageManager.getLaunchIntentForPackage(pkg)
+            if (intent != null && launchSafe(context, intent)) return true
+        }
+        val homeIntent = Intent(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_HOME)
+        }
+        return launchSafe(context, homeIntent)
+    }
+
+    /**
+     * Opens MI-RADIO-V2 or common XYAuto / Topway / FYT FM Radio packages.
+     */
+    fun openCarRadio(context: Context): Boolean {
+        val knownRadios = listOf(
+            "com.miradio.v2",
+            "com.aistudio.miradio.v2",
+            "com.syu.radio",
+            "com.xyauto.radio",
+            "com.tw.radio",
+            "com.ts.mainui",
+            "com.android.fmradio",
+        )
+        for (pkg in knownRadios) {
+            val intent = context.packageManager.getLaunchIntentForPackage(pkg)
+            if (intent != null && launchSafe(context, intent)) return true
+        }
+        return launchSafe(context, Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_APP_MUSIC))
+    }
+
+    /**
+     * Launches voice call / voice assistant intent (Llamada-por-voz fallback chain).
+     */
+    fun openVoiceCall(context: Context): Boolean {
+        val voicePackages = listOf(
+            "com.llamadaporvoz.app",
+            "com.aistudio.llamadaporvoz",
+        )
+        for (pkg in voicePackages) {
+            val intent = context.packageManager.getLaunchIntentForPackage(pkg)
+            if (intent != null && launchSafe(context, intent)) return true
+        }
+        return launchSafe(context, Intent(Intent.ACTION_VOICE_COMMAND)) ||
+            launchSafe(context, Intent(Intent.ACTION_ASSIST)) ||
+            launchSafe(context, Intent(Intent.ACTION_DIAL))
+    }
+
     private fun launchSafe(context: Context, intent: Intent): Boolean {
         return runCatching {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

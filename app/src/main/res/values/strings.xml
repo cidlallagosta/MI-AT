@@ -1,20 +1,92 @@
 <resources>
     <string name="app_name">MI🤖AT</string>
+
+    <!-- Política manual / Hub -->
     <string name="policy_banner_title">Activación exclusivamente manual</string>
-    <string name="policy_banner_subtitle">Nunca se inicia automáticamente, aunque se haya usado en el último viaje o se conecte el Bluetooth/USB.</string>
+    <string name="policy_banner_subtitle">Nunca se inicia por Bluetooth ni USB. Solo se activa si pulsas el botón en esta pantalla.</string>
+    <string name="policy_blocked_title">Auto-inicio del último viaje bloqueado</string>
+    <string name="policy_blocked_subtitle">Último viaje: %1$s (%2$s). No se reactiva solo.</string>
+    <string name="status_standby">En espera · Solo se activa si lo seleccionas</string>
+    <string name="status_active_since">Sesión activa desde %1$s</string>
+    <string name="status_link_active">ENLACE ACTIVO</string>
+    <string name="status_manual_wait">ESPERA MANUAL</string>
     <string name="mode_android_auto">Android Auto</string>
     <string name="mode_wired_mirror">Espejo USB</string>
     <string name="mode_wireless_mirror">Espejo Wi-Fi</string>
-    <string name="action_activate_manual">Activar ahora</string>
-    <string name="action_end_trip">Finalizar viaje</string>
+    <string name="tab_auto">Auto</string>
+    <string name="tab_usb">USB</string>
+    <string name="tab_wifi">Wi-Fi</string>
+    <string name="action_activate_mode">Activar %1$s ahora</string>
+    <string name="action_resume_console">Volver a consola (%1$s)</string>
+    <string name="action_open_cast">Abrir proyección de pantalla del sistema (Cast)</string>
+    <string name="wifi_5g_hint">Se recomienda Wi-Fi 5G</string>
+    <string name="mirror_switch_to_usb">Cambiar a Espejo USB</string>
+    <string name="mirror_switch_to_wireless">Espejo Inalámbrico</string>
+    <string name="usb_connected_count">USB conectado (%1$d)</string>
+    <string name="usb_not_connected">Sin cable USB</string>
+    <string name="hub_instruction_auto">Vincula tu teléfono por USB o Bluetooth y pulsa Activar cuando quieras iniciar la consola.</string>
+    <string name="hub_instruction_usb">Conecta el cable USB para preparar la pantalla y pulsa Activar para iniciar el modo espejo.</string>
+    <string name="hub_instruction_wifi">Usa una red Wi-Fi de 5 GHz o proyección Cast y pulsa Activar cuando estés listo.</string>
+
+    <!-- Consola activa -->
+    <string name="console_active_suffix">%1$s · Activo</string>
+    <string name="console_started_at">Iniciado manualmente a las %1$s</string>
+    <string name="action_end_trip">Finalizar</string>
+    <string name="tile_phone">Teléfono</string>
+    <string name="tile_maps">Mapas</string>
+    <string name="tile_music">Música</string>
+    <string name="tile_messages">Mensajes</string>
+    <string name="tile_now_playing">En curso</string>
+    <string name="tile_cast">Espejo Cast</string>
+    <string name="tile_calendar">Calendario</string>
+    <string name="tile_android_auto">Android Auto</string>
+    <string name="tile_status">Estado</string>
+    <string name="tile_settings">Ajustes</string>
+    <string name="media_controls_title">Control Multimedia</string>
+    <string name="media_output_label">Salida: %1$s</string>
+
+    <!-- Ajustes -->
+    <string name="settings_title">Ajustes de MI🤖AT</string>
+    <string name="settings_manual_badge">MANUAL</string>
+    <string name="settings_policy_locked">Bloqueado de forma permanente</string>
+    <string name="settings_policy_body">MI🤖AT nunca recordará ni reactivará la consola por sí solo, incluso si la usaste en el último viaje del coche o si se conecta automáticamente tu Bluetooth o cable USB.</string>
+    <string name="settings_test_reconnect">Probar bloqueo de auto-inicio (BT)</string>
+    <string name="settings_section_connection">Conexión y vehículo</string>
+    <string name="settings_section_display">Pantalla y conducción</string>
+    <string name="settings_section_theme_audio">Idioma, tema y audio</string>
+    <string name="settings_language_title">Idioma de la aplicación</string>
+    <string name="settings_language_subtitle">Principal: Español · Secundario: idioma del sistema</string>
+    <string name="lang_spanish">Español</string>
+    <string name="lang_system">Sistema</string>
+    <string name="settings_theme_title">Apariencia de cabina</string>
+    <string name="settings_audio_title">Canal de audio</string>
+    <string name="settings_audit_title">Registro de activaciones</string>
+    <string name="settings_clear_log">Limpiar</string>
+    <string name="settings_audit_empty">Sin eventos aún. Aquí verás cada activación manual y cada intento de auto-inicio bloqueado.</string>
+
+    <!-- Actualizaciones y autorreparación -->
+    <string name="updates_title">Actualizaciones y autorreparación</string>
+    <string name="updates_version_installed">Versión instalada: v%1$s (build %2$d)</string>
+    <string name="updates_check_button">Buscar actualización en GitHub Releases</string>
+    <string name="updates_checking">Consultando último Release en GitHub…</string>
+    <string name="updates_up_to_date">Estás al día (%1$s)</string>
+    <string name="updates_test_autofix">Probar reporte auto-fix</string>
+    <string name="updates_retry">Reintentar</string>
+
+    <!-- Diagnóstico / Modo Seguro -->
+    <string name="diagnostics_title">Estado de conexión</string>
+    <string name="safe_mode_title">Modo Seguro activado</string>
+    <string name="safe_mode_subtitle">Se detectaron cierres repetidos al iniciar MI🤖AT.</string>
+    <string name="safe_mode_retry_autofix">Reenviar reporte auto-fix a GitHub</string>
+    <string name="safe_mode_check_updates">Buscar actualización con corrección</string>
+    <string name="safe_mode_exit">Salir de Modo Seguro e iniciar normalmente</string>
+
+    <!-- Acciones comunes y accesibilidad -->
+    <string name="action_back">Volver</string>
     <string name="action_settings">Ajustes</string>
     <string name="action_switch_mode">Cambiar modo</string>
-    <string name="action_open_cast">Proyectar pantalla</string>
     <string name="action_open_wifi">Configurar Wi-Fi 5G</string>
     <string name="action_open_bt">Dispositivos Bluetooth</string>
-    <string name="action_back">Volver</string>
-    <string name="status_standby">En espera · Manual</string>
-    <string name="status_active">Sesión activa</string>
     <string name="cd_app_logo">Icono de MI🤖AT</string>
     <string name="cd_hero_background">Fondo de tablero automotriz</string>
     <string name="cd_mirror_illustration">Ilustración de espejo inalámbrico entre teléfono y pantalla</string>

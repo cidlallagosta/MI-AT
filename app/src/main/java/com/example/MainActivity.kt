@@ -1,6 +1,7 @@
 package com.example
 
 import android.Manifest
+import android.content.ContextWrapper
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -22,21 +23,25 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.model.AppScreen
 import com.example.model.ThemePreference
+import com.example.util.LocaleHelper
 import com.example.ui.components.BluetoothDevicePickerDialog
 import com.example.ui.navigation.AppIntents
 import com.example.ui.screens.ActiveConsoleScreen
 import com.example.ui.screens.DiagnosticsScreen
 import com.example.ui.screens.HubScreen
+import com.example.ui.screens.SafeModeScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.AutoLink5Theme
 import com.example.viewmodel.AutoLinkViewModel
@@ -108,6 +113,24 @@ private fun AutoLink5App(
         viewModel.clearSnackbar()
     }
 
+    val baseConfiguration = LocalConfiguration.current
+    val resolvedLocale = remember(state.settings.languagePreference, baseConfiguration) {
+        LocaleHelper.resolveLocale(state.settings.languagePreference)
+    }
+    val localizedConfig = remember(resolvedLocale, baseConfiguration) {
+        LocaleHelper.localizedConfiguration(baseConfiguration, resolvedLocale)
+    }
+    val localizedContext = remember(context, resolvedLocale) {
+        val resourceCtx = LocaleHelper.createLocalizedContext(context, resolvedLocale)
+        object : ContextWrapper(context) {
+            override fun getResources() = resourceCtx.resources
+        }
+    }
+
+    CompositionLocalProvider(
+        LocalConfiguration provides localizedConfig,
+        LocalContext provides localizedContext,
+    ) {
     AutoLink5Theme(darkTheme = useDarkTheme) {
         Scaffold(
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
@@ -143,6 +166,22 @@ private fun AutoLink5App(
                             onOpenCastSettings = {
                                 if (!AppIntents.openCastSettings(context)) {
                                     viewModel.showSnackbar("Este dispositivo no tiene ajustes de Cast disponibles")
+                                }
+                            },
+                            onOpenCarLauncher = {
+                                if (!AppIntents.openCarLauncher(context)) {
+                                    viewModel.showSnackbar("No se encontró Launcher de coche")
+                                }
+                            },
+                            onOpenCarRadio = {
+                                if (!AppIntents.openCarRadio(context)) {
+                                    viewModel.showSnackbar("No se encontró MI-RADIO-V2 ni app de radio")
+                                }
+                            },
+                            onOpenVoiceCall = {
+                                viewModel.requestVoiceFocusBriefly()
+                                if (!AppIntents.openVoiceCall(context)) {
+                                    viewModel.showSnackbar("No se encontró asistente ni marcador de voz")
                                 }
                             },
                         )
@@ -188,6 +227,22 @@ private fun AutoLink5App(
                             },
                             onOpenDiagnostics = { viewModel.navigateTo(AppScreen.DIAGNOSTICS) },
                             onOpenSettings = { viewModel.navigateTo(AppScreen.SETTINGS) },
+                            onOpenCarLauncher = {
+                                if (!AppIntents.openCarLauncher(context)) {
+                                    viewModel.showSnackbar("No se encontró Launcher de coche")
+                                }
+                            },
+                            onOpenCarRadio = {
+                                if (!AppIntents.openCarRadio(context)) {
+                                    viewModel.showSnackbar("No se encontró MI-RADIO-V2 ni app de radio")
+                                }
+                            },
+                            onOpenVoiceCall = {
+                                viewModel.requestVoiceFocusBriefly()
+                                if (!AppIntents.openVoiceCall(context)) {
+                                    viewModel.showSnackbar("No se encontró asistente ni marcador de voz")
+                                }
+                            },
                             onMediaPrev = viewModel::mediaPrevious,
                             onMediaPlayPause = viewModel::mediaPlayPause,
                             onMediaNext = viewModel::mediaNext,
@@ -205,13 +260,31 @@ private fun AutoLink5App(
                             },
                             onSimulateReconnectTest = viewModel::simulateCarReconnectTest,
                             onSelectTheme = viewModel::updateThemePreference,
+                            onSelectLanguage = viewModel::updateLanguagePreference,
                             onSelectDockSide = viewModel::updateDockSide,
                             onSelectAudioRoute = viewModel::updateAudioRoute,
                             onSelectDisplayPreset = viewModel::updateDisplayPreset,
                             onToggleKeepScreenOn = viewModel::updateKeepScreenOn,
                             onToggleRecommend5Ghz = viewModel::updateRecommend5Ghz,
                             onToggleNotifyUsbOnly = viewModel::updateNotifyUsbOnly,
+                            onToggleVoiceAnnouncements = viewModel::updateVoiceAnnouncements,
+                            onTestVoiceAudioFocus = viewModel::testVoiceAudioFocus,
                             onClearAuditLog = viewModel::clearAuditLog,
+                            onCheckUpdates = viewModel::checkForUpdates,
+                            onDownloadUpdate = viewModel::downloadUpdate,
+                            onInstallUpdate = viewModel::installDownloadedApk,
+                            onSendTestAutoFixReport = viewModel::sendTestAutoFixReport,
+                            onRetryAutoFixReports = viewModel::retryAutoFixReports,
+                        )
+
+                        AppScreen.SAFE_MODE -> SafeModeScreen(
+                            state = state,
+                            onRetryReports = viewModel::retryAutoFixReports,
+                            onCheckUpdates = viewModel::checkForUpdates,
+                            onDownloadUpdate = viewModel::downloadUpdate,
+                            onInstallUpdate = viewModel::installDownloadedApk,
+                            onExitSafeMode = viewModel::exitSafeMode,
+                            onCopiedNotice = viewModel::showSnackbar,
                         )
 
                         AppScreen.DIAGNOSTICS -> DiagnosticsScreen(
@@ -243,5 +316,6 @@ private fun AutoLink5App(
                 onDismiss = { viewModel.openBtPicker(false) },
             )
         }
+    }
     }
 }
