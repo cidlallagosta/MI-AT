@@ -60,17 +60,34 @@ jobs:
         env:
           GITHUB_AUTO_FIX_TOKEN: ${{ secrets.AUTO_FIX_TOKEN }}
           GITHUB_REPO_SLUG: ${{ github.repository }}
+          RUN_NUM: ${{ github.run_number }}
         run: |
-          sed -i "s/versionCode = 1/versionCode = ${{ github.run_number }}/g; s/versionCode 1/versionCode ${{ github.run_number }}/g" app/build.gradle*
-          sed -i "s/versionName = \"1.0\"/versionName = \"1.0.${{ github.run_number }}\"/g; s/versionName \"1.0\"/versionName \"1.0.${{ github.run_number }}\"/g" app/build.gradle*
+          python3 -c '
+          import os, glob, re
 
-          # Limpiar posibles campos previos e inyectar directamente GITHUB_REPO_SLUG y GITHUB_AUTO_FIX_TOKEN en BuildConfig
-          sed -i '/GITHUB_REPO_SLUG/d; /GITHUB_AUTO_FIX_TOKEN/d' app/build.gradle*
-          if [ -f "app/build.gradle.kts" ]; then
-            sed -i "s/defaultConfig {/defaultConfig {\n        buildConfigField(\"String\", \"GITHUB_REPO_SLUG\", \"\\\\\"$GITHUB_REPO_SLUG\\\\\"\")\n        buildConfigField(\"String\", \"GITHUB_AUTO_FIX_TOKEN\", \"\\\\\"$GITHUB_AUTO_FIX_TOKEN\\\\\"\")/g" app/build.gradle.kts
-          elif [ -f "app/build.gradle" ]; then
-            sed -i "s/defaultConfig {/defaultConfig {\n        buildConfigField 'String', 'GITHUB_REPO_SLUG', '\"$GITHUB_REPO_SLUG\"'\n        buildConfigField 'String', 'GITHUB_AUTO_FIX_TOKEN', '\"$GITHUB_AUTO_FIX_TOKEN\"'/g" app/build.gradle
-          fi
+          slug = os.environ.get("GITHUB_REPO_SLUG", "cidlallagosta/MI-AT")
+          token = os.environ.get("GITHUB_AUTO_FIX_TOKEN", "")
+          run_num = os.environ.get("RUN_NUM", "1")
+
+          for path in glob.glob("app/build.gradle*"):
+              with open(path, "r") as f:
+                  content = f.read()
+
+              content = re.sub(r"versionCode\s*=?\s*\d+", f"versionCode = {run_num}" if path.endswith(".kts") else f"versionCode {run_num}", content)
+              content = re.sub(r"versionName\s*=?\s*\"[^\"]+\"", f"versionName = \"1.0.{run_num}\"" if path.endswith(".kts") else f"versionName \"1.0.{run_num}\"", content)
+
+              lines = [l for l in content.splitlines() if "GITHUB_REPO_SLUG" not in l and "GITHUB_AUTO_FIX_TOKEN" not in l]
+              content = "\n".join(lines)
+
+              if path.endswith(".kts"):
+                  inject = f"defaultConfig {{\n        buildConfigField(\"String\", \"GITHUB_REPO_SLUG\", \"\\\"{slug}\\\"\")\n        buildConfigField(\"String\", \"GITHUB_AUTO_FIX_TOKEN\", \"\\\"{token}\\\"\")"
+              else:
+                  inject = f"defaultConfig {{\n        buildConfigField \"String\", \"GITHUB_REPO_SLUG\", \"\\\"{slug}\\\"\"\n        buildConfigField \"String\", \"GITHUB_AUTO_FIX_TOKEN\", \"\\\"{token}\\\"\""
+
+              content = content.replace("defaultConfig {", inject, 1)
+              with open(path, "w") as f:
+                  f.write(content + "\n")
+          '
 
       - name: Dar permisos a Gradle
         run: chmod +x ./gradlew
