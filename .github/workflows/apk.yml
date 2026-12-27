@@ -35,11 +35,16 @@ jobs:
             cp debug.keystore app/debug.keystore
           fi
 
-          # Quitar fondo blanco, recortar márgenes y reemplazar todos los iconos antiguos (.png, .webp y drawable)
+          # Limpiar emoji del nombre de la app para que el lanzador use tipografía estándar grande
+          if [ -f "app/src/main/res/values/strings.xml" ]; then
+            sed -i 's/MI🤖AT/MI AT/g' app/src/main/res/values/strings.xml
+          fi
+
+          # Recortar márgenes, ampliar dibujo y darle marco completo 512x512 para igualar tamaño con el resto de apps
           if [ -f "app/src/main/res/drawable/app_icon.png" ]; then
             sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick
             rm -rf app/src/main/res/mipmap-anydpi-v26
-            convert app/src/main/res/drawable/app_icon.png -fuzz 5% -transparent white -trim +repage -resize 480x480 -background none -gravity center -extent 512x512 app-icon-full.png
+            convert app/src/main/res/drawable/app_icon.png -gravity north -chop 0x40 -gravity south -chop 0x60 -fuzz 10% -trim +repage -resize 460x460 -background "#0B1320" -gravity center -extent 512x512 app-icon-full.png
             cp app-icon-full.png app/src/main/res/drawable/ic_autolink_launcher.png
             rm -f app/src/main/res/drawable/ic_autolink_launcher.jpg
             for dir in app/src/main/res/mipmap-*dpi; do
@@ -67,4 +72,4 @@ jobs:
           TAG="v1.0.${{ github.run_number }}"
           gh release create "$TAG" app/build/outputs/apk/debug/app-debug.apk \
             --title "MI-AT $TAG" \
-            --notes "Compilación automática con firma persistente, icono limpio y botones táctiles adaptados a 1280x720 px."
+            --notes "Compilación automática con firma persistente, icono a tamaño completo y botones táctiles adaptados a 1280x720 px."
