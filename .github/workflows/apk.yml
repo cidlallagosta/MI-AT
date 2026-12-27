@@ -56,6 +56,19 @@ jobs:
             done
           fi
 
+      - name: Configurar secretos de actualización y versión en Gradle
+        env:
+          GITHUB_AUTO_FIX_TOKEN: ${{ secrets.AUTO_FIX_TOKEN }}
+          GITHUB_REPO_SLUG: ${{ github.repository }}
+        run: |
+          echo "" >> gradle.properties
+          echo "GITHUB_AUTO_FIX_TOKEN=$GITHUB_AUTO_FIX_TOKEN" >> gradle.properties
+          echo "GITHUB_REPO_SLUG=$GITHUB_REPO_SLUG" >> gradle.properties
+          echo "GITHUB_AUTO_FIX_TOKEN=$GITHUB_AUTO_FIX_TOKEN" >> local.properties
+          echo "GITHUB_REPO_SLUG=$GITHUB_REPO_SLUG" >> local.properties
+          sed -i "s/versionCode = 1/versionCode = ${{ github.run_number }}/g; s/versionCode 1/versionCode ${{ github.run_number }}/g" app/build.gradle*
+          sed -i "s/versionName = \"1.0\"/versionName = \"1.0.${{ github.run_number }}\"/g; s/versionName \"1.0\"/versionName \"1.0.${{ github.run_number }}\"/g" app/build.gradle*
+
       - name: Dar permisos a Gradle
         run: chmod +x ./gradlew
 
@@ -72,4 +85,4 @@ jobs:
           TAG="v1.0.${{ github.run_number }}"
           gh release create "$TAG" app/build/outputs/apk/debug/app-debug.apk \
             --title "MI-AT $TAG" \
-            --notes "Compilación automática con firma persistente, icono a tamaño completo y botones táctiles adaptados a 1280x720 px."
+            --notes "Compilación automática con firma persistente, OTA activo e icono a tamaño completo."
