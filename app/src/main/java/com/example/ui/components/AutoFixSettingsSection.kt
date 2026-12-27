@@ -97,17 +97,15 @@ fun AutoFixAndUpdatesCard(
             }
 
             // Repo / Secret configuration status chip
+            val statusAccent = when {
+                cfg.canReportIssues -> ActiveEmerald
+                cfg.isRepoConfigured -> ElectricBlue
+                else -> MirrorAmber
+            }
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = if (cfg.canReportIssues) {
-                    ActiveEmerald.copy(alpha = 0.12f)
-                } else {
-                    MirrorAmber.copy(alpha = 0.12f)
-                },
-                border = BorderStroke(
-                    1.dp,
-                    if (cfg.canReportIssues) ActiveEmerald.copy(alpha = 0.45f) else MirrorAmber.copy(alpha = 0.45f),
-                ),
+                color = statusAccent.copy(alpha = 0.12f),
+                border = BorderStroke(1.dp, statusAccent.copy(alpha = 0.45f)),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
@@ -115,18 +113,18 @@ fun AutoFixAndUpdatesCard(
                     verticalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                     Text(
-                        text = if (cfg.canReportIssues) {
-                            "GitHub conectado: ${cfg.repoSlug}"
-                        } else {
-                            "Configuración pendiente en Secrets"
+                        text = when {
+                            cfg.canReportIssues -> "GitHub conectado: ${cfg.repoSlug}"
+                            cfg.isRepoConfigured -> "GitHub Releases activo: ${cfg.repoSlug}"
+                            else -> "Configuración pendiente en Secrets"
                         },
                         style = MaterialTheme.typography.labelLarge,
-                        color = if (cfg.canReportIssues) ActiveEmerald else MirrorAmber,
+                        color = statusAccent,
                     )
                     Text(
                         text = when {
                             cfg.canReportIssues -> "Issues auto-fix y GitHub Releases activos."
-                            cfg.isRepoConfigured -> "Releases listo (${cfg.repoSlug}). Añade GITHUB_AUTO_FIX_TOKEN para enviar crashes."
+                            cfg.isRepoConfigured -> "Actualizaciones OTA listas. Añade GITHUB_AUTO_FIX_TOKEN en Secrets para enviar reportes auto-fix."
                             else -> "Define GITHUB_REPO_SLUG y GITHUB_AUTO_FIX_TOKEN en Secrets de AI Studio o GitHub."
                         },
                         style = MaterialTheme.typography.bodySmall,

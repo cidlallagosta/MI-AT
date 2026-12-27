@@ -37,6 +37,7 @@ object CrashRecoveryManager {
     private const val MAX_TRACE_LENGTH = 6_000
     private const val WORK_NAME = "miat_autofix_report_upload"
 
+    const val DEFAULT_REPO_SLUG = "cidlallagosta/MI-AT"
     private val REPO_SLUG_REGEX = Regex("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
     private val TOKEN_PATTERN = Regex("(ghp_[A-Za-z0-9]+|github_pat_[A-Za-z0-9_]+|Bearer\\s+[A-Za-z0-9._-]+)")
 
@@ -47,16 +48,23 @@ object CrashRecoveryManager {
 
     fun getGitHubConfig(): GitHubConfigStatus {
         val rawSlug = BuildConfig.GITHUB_REPO_SLUG.trim()
-        val rawToken = BuildConfig.GITHUB_AUTO_FIX_TOKEN.trim()
-        val validSlug = rawSlug.isNotBlank() &&
+        val effectiveSlug = if (
+            rawSlug.isNotBlank() &&
             rawSlug != "owner/repo" &&
             REPO_SLUG_REGEX.matches(rawSlug)
+        ) {
+            rawSlug
+        } else {
+            DEFAULT_REPO_SLUG
+        }
+
+        val rawToken = BuildConfig.GITHUB_AUTO_FIX_TOKEN.trim()
         val validToken = rawToken.isNotBlank() &&
             rawToken != "MY_GITHUB_AUTO_FIX_TOKEN" &&
             !rawToken.startsWith("MY_")
         return GitHubConfigStatus(
-            repoSlug = rawSlug,
-            isRepoConfigured = validSlug,
+            repoSlug = effectiveSlug,
+            isRepoConfigured = REPO_SLUG_REGEX.matches(effectiveSlug),
             isTokenConfigured = validToken,
         )
     }

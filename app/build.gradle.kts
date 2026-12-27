@@ -19,6 +19,9 @@ android {
     versionCode = 1
     versionName = "1.0"
 
+    buildConfigField("String", "GITHUB_REPO_SLUG", "\"cidlallagosta/MI-AT\"")
+    buildConfigField("String", "GITHUB_AUTO_FIX_TOKEN", "\"\"")
+
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
