@@ -502,7 +502,7 @@ fun CarEcosystemQuickBar(
     ) {
         EcosystemShortcutChip(
             icon = Icons.Outlined.Home,
-            label = "Launcher",
+            label = "Salir",
             accentColor = MaterialTheme.colorScheme.onSurface,
             onClick = onOpenLauncher,
             testTag = "eco_launcher_button",
