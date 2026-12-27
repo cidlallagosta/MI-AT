@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -53,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.example.autofix.ReleaseInfo
 import com.example.model.BtDeviceItem
@@ -168,7 +170,7 @@ fun ZLinkFabCluster(
 
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Surface(
@@ -202,7 +204,7 @@ fun ZLinkFabCluster(
                         "Cambiar a Espejo de pantalla"
                     },
                     tint = Color.White,
-                    modifier = Modifier.size(26.dp),
+                    modifier = Modifier.size(28.dp),
                 )
             }
         }
@@ -222,7 +224,7 @@ fun ZLinkFabCluster(
                     imageVector = Icons.Outlined.Settings,
                     contentDescription = "Abrir ajustes",
                     tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(26.dp),
+                    modifier = Modifier.size(28.dp),
                 )
             }
         }
@@ -407,16 +409,16 @@ fun ModeSegmentButton(
 ) {
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
-        color = if (selected) accentColor.copy(alpha = 0.22f) else Color.Transparent,
+        shape = RoundedCornerShape(16.dp),
+        color = if (selected) accentColor.copy(alpha = 0.24f) else Color.Transparent,
         border = BorderStroke(
-            width = if (selected) 1.5.dp else 1.dp,
-            color = if (selected) accentColor else MaterialTheme.colorScheme.outline.copy(alpha = 0.6f),
+            width = if (selected) 2.dp else 1.dp,
+            color = if (selected) accentColor else MaterialTheme.colorScheme.outline.copy(alpha = 0.65f),
         ),
         modifier = modifier,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,
         ) {
@@ -424,12 +426,15 @@ fun ModeSegmentButton(
                 imageVector = icon,
                 contentDescription = null,
                 tint = if (selected) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(24.dp),
             )
-            Spacer(modifier = Modifier.width(6.dp))
+            Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = label,
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.Bold,
+                ),
                 color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -449,10 +454,12 @@ fun MirrorTogglePill(
         shape = RoundedCornerShape(50),
         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
         border = BorderStroke(1.dp, MirrorAmber.copy(alpha = 0.6f)),
-        modifier = modifier.testTag("toggle_mirror_transport"),
+        modifier = modifier
+            .height(52.dp)
+            .testTag("toggle_mirror_transport"),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier.padding(horizontal = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -460,11 +467,14 @@ fun MirrorTogglePill(
                 imageVector = Icons.Outlined.SwapHoriz,
                 contentDescription = null,
                 tint = MirrorAmber,
-                modifier = Modifier.size(18.dp),
+                modifier = Modifier.size(22.dp),
             )
             Text(
                 text = if (isWireless) "Cambiar a Espejo USB" else "Espejo Inalámbrico",
-                style = MaterialTheme.typography.labelLarge,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                ),
                 color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
             )
@@ -487,7 +497,7 @@ fun CarEcosystemQuickBar(
 ) {
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         EcosystemShortcutChip(
@@ -497,6 +507,7 @@ fun CarEcosystemQuickBar(
             onClick = onOpenLauncher,
             testTag = "eco_launcher_button",
             compact = compact,
+            minWidth = 150.dp,
         )
         EcosystemShortcutChip(
             icon = Icons.Outlined.Radio,
@@ -505,6 +516,7 @@ fun CarEcosystemQuickBar(
             onClick = onOpenRadio,
             testTag = "eco_radio_button",
             compact = compact,
+            minWidth = 150.dp,
         )
         EcosystemShortcutChip(
             icon = Icons.Outlined.Mic,
@@ -513,6 +525,7 @@ fun CarEcosystemQuickBar(
             onClick = onOpenVoice,
             testTag = "eco_voice_button",
             compact = compact,
+            minWidth = 104.dp,
         )
     }
 }
@@ -525,37 +538,42 @@ private fun EcosystemShortcutChip(
     onClick: () -> Unit,
     testTag: String,
     compact: Boolean = false,
+    minWidth: Dp = 150.dp,
 ) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.90f),
-        border = BorderStroke(1.dp, accentColor.copy(alpha = 0.45f)),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f),
+        border = BorderStroke(1.25.dp, accentColor.copy(alpha = 0.55f)),
         modifier = if (compact) {
             Modifier
-                .size(56.dp)
+                .size(58.dp)
                 .testTag(testTag)
         } else {
             Modifier
-                .height(56.dp)
+                .height(58.dp)
+                .widthIn(min = minWidth)
                 .testTag(testTag)
         },
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = if (compact) 0.dp else 12.dp),
+            modifier = Modifier.padding(horizontal = if (compact) 0.dp else 16.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = if (compact) Arrangement.Center else Arrangement.spacedBy(6.dp),
+            horizontalArrangement = if (compact) Arrangement.Center else Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
                 tint = accentColor,
-                modifier = Modifier.size(22.dp),
+                modifier = Modifier.size(28.dp),
             )
             if (!compact) {
                 Text(
                     text = label,
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                    ),
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
                 )

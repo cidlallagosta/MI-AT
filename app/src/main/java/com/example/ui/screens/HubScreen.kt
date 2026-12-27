@@ -79,6 +79,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.autofix.UpdateUiState
 import com.example.model.AutoLinkUiState
@@ -163,7 +164,7 @@ fun HubScreen(
                 .windowInsetsPadding(WindowInsets.safeDrawing),
         ) {
             val isLandscapeWide = maxWidth >= 680.dp
-            val compactEcoBar = maxWidth < 880.dp
+            val compactEcoBar = maxWidth < 800.dp
 
             Column(
                 modifier = Modifier
@@ -295,19 +296,19 @@ fun HubScreen(
                             shape = RoundedCornerShape(50),
                             color = MaterialTheme.colorScheme.surface.copy(alpha = 0.90f),
                             border = BorderStroke(
-                                1.dp,
+                                1.25.dp,
                                 if (state.telemetry.isWifi5Ghz) {
-                                    ActiveEmerald.copy(alpha = 0.6f)
+                                    ActiveEmerald.copy(alpha = 0.65f)
                                 } else {
                                     MaterialTheme.colorScheme.outline
                                 },
                             ),
                             modifier = Modifier
-                                .height(56.dp)
+                                .height(52.dp)
                                 .testTag("wifi_5ghz_chip"),
                         ) {
                             Row(
-                                modifier = Modifier.padding(horizontal = 16.dp),
+                                modifier = Modifier.padding(horizontal = 18.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
@@ -315,7 +316,7 @@ fun HubScreen(
                                     imageVector = Icons.Outlined.Wifi,
                                     contentDescription = null,
                                     tint = if (state.telemetry.isWifi5Ghz) ActiveEmerald else modeAccent,
-                                    modifier = Modifier.size(20.dp),
+                                    modifier = Modifier.size(22.dp),
                                 )
                                 Text(
                                     text = if (state.telemetry.isWifi5Ghz) {
@@ -323,7 +324,10 @@ fun HubScreen(
                                     } else {
                                         stringResource(R.string.wifi_5g_hint)
                                     },
-                                    style = MaterialTheme.typography.labelLarge,
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    ),
                                     color = MaterialTheme.colorScheme.onSurface,
                                     maxLines = 1,
                                 )
@@ -425,7 +429,7 @@ private fun HubTopBar(
                 icon = Icons.Outlined.Bluetooth,
                 onClick = onOpenBtPicker,
                 modifier = Modifier
-                    .height(56.dp)
+                    .height(58.dp)
                     .testTag("bt_status_pill"),
             )
 
@@ -435,7 +439,7 @@ private fun HubTopBar(
                 color = MaterialTheme.colorScheme.surface.copy(alpha = 0.90f),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
                 modifier = Modifier
-                    .size(56.dp)
+                    .size(58.dp)
                     .testTag("hub_diagnostics_button"),
             ) {
                 Box(contentAlignment = Alignment.Center) {
@@ -818,25 +822,28 @@ private fun ManualActivationPanel(
                 Surface(
                     shape = CircleShape,
                     color = ActiveEmerald.copy(alpha = 0.22f),
-                    modifier = Modifier.size(34.dp),
+                    modifier = Modifier.size(38.dp),
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = Icons.Outlined.Shield,
                             contentDescription = null,
                             tint = ActiveEmerald,
-                            modifier = Modifier.size(19.dp),
+                            modifier = Modifier.size(22.dp),
                         )
                     }
                 }
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
                         text = if (state.lastTripResumeBlockedOnLaunch && !state.isSessionActive) {
                             stringResource(R.string.policy_blocked_title)
                         } else {
                             stringResource(R.string.policy_banner_title)
                         },
-                        style = MaterialTheme.typography.titleSmall,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                        ),
                         color = ActiveEmerald,
                     )
                     Text(
@@ -852,17 +859,20 @@ private fun ManualActivationPanel(
                         } else {
                             stringResource(R.string.policy_banner_subtitle)
                         },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.86f),
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.90f),
                     )
                 }
             }
         }
 
-        // Quick 3-mode selector tabs (>= 56dp driving touch height)
+        // Quick 3-mode selector tabs (64dp driving touch height, 17sp bold)
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             ModeSegmentButton(
                 label = stringResource(R.string.tab_auto),
@@ -872,7 +882,7 @@ private fun ManualActivationPanel(
                 onClick = { onSelectMode(LinkMode.ANDROID_AUTO) },
                 modifier = Modifier
                     .weight(1f)
-                    .height(56.dp)
+                    .height(64.dp)
                     .testTag("mode_tab_auto"),
             )
             ModeSegmentButton(
@@ -883,7 +893,7 @@ private fun ManualActivationPanel(
                 onClick = { onSelectMode(LinkMode.WIRED_MIRROR) },
                 modifier = Modifier
                     .weight(1f)
-                    .height(56.dp)
+                    .height(64.dp)
                     .testTag("mode_tab_usb"),
             )
             ModeSegmentButton(
@@ -894,65 +904,73 @@ private fun ManualActivationPanel(
                 onClick = { onSelectMode(LinkMode.WIRELESS_MIRROR) },
                 modifier = Modifier
                     .weight(1f)
-                    .height(56.dp)
+                    .height(64.dp)
                     .testTag("mode_tab_wifi"),
             )
         }
 
-        // PRIMARY MANUAL ACTIVATION CTA (>= 60dp height for effortless driving tap)
+        // PRIMARY MANUAL ACTIVATION CTA (80dp hero driving touch target, 21sp bold)
         if (state.isSessionActive) {
             Button(
                 onClick = onResumeActiveConsole,
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(20.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = ActiveEmerald,
                     contentColor = Color(0xFF042216),
                 ),
-                contentPadding = PaddingValues(vertical = 16.dp, horizontal = 20.dp),
+                contentPadding = PaddingValues(vertical = 18.dp, horizontal = 22.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(60.dp)
+                    .height(80.dp)
                     .testTag("open_active_console_button"),
             ) {
                 Icon(
                     imageVector = Icons.Filled.PlayArrow,
                     contentDescription = null,
-                    modifier = Modifier.size(24.dp),
+                    modifier = Modifier.size(30.dp),
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(12.dp))
                 Text(
                     text = stringResource(
                         R.string.action_resume_console,
                         state.activeMode?.shortLabel ?: state.selectedMode.shortLabel,
                     ),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontSize = 21.sp,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         } else {
             Button(
                 onClick = { onActivateManual(state.selectedMode) },
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(20.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = accentColor,
                     contentColor = Color.White,
                 ),
-                contentPadding = PaddingValues(vertical = 16.dp, horizontal = 20.dp),
+                contentPadding = PaddingValues(vertical = 18.dp, horizontal = 22.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(60.dp)
+                    .height(80.dp)
                     .testTag("manual_activate_button"),
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Lock,
                     contentDescription = null,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(28.dp),
                 )
-                Spacer(modifier = Modifier.width(10.dp))
+                Spacer(modifier = Modifier.width(12.dp))
                 Text(
                     text = stringResource(R.string.action_activate_mode, state.selectedMode.shortLabel),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontSize = 21.sp,
+                        fontWeight = FontWeight.Bold,
+                    ),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -962,22 +980,25 @@ private fun ManualActivationPanel(
                 onClick = onOpenCastSettings,
                 shape = RoundedCornerShape(16.dp),
                 border = BorderStroke(1.dp, MirrorAmber.copy(alpha = 0.6f)),
-                contentPadding = PaddingValues(vertical = 13.dp, horizontal = 16.dp),
+                contentPadding = PaddingValues(vertical = 14.dp, horizontal = 18.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp)
+                    .height(60.dp)
                     .testTag("open_cast_settings_button"),
             ) {
                 Icon(
                     imageVector = Icons.Outlined.Cast,
                     contentDescription = null,
                     tint = MirrorAmber,
-                    modifier = Modifier.size(19.dp),
+                    modifier = Modifier.size(24.dp),
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(10.dp))
                 Text(
                     text = stringResource(R.string.action_open_cast),
-                    style = MaterialTheme.typography.labelLarge,
+                    style = MaterialTheme.typography.titleSmall.copy(
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    ),
                     color = MaterialTheme.colorScheme.onSurface,
                 )
             }
