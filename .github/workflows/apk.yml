@@ -61,13 +61,16 @@ jobs:
           GITHUB_AUTO_FIX_TOKEN: ${{ secrets.AUTO_FIX_TOKEN }}
           GITHUB_REPO_SLUG: ${{ github.repository }}
         run: |
-          echo "" >> gradle.properties
-          echo "GITHUB_AUTO_FIX_TOKEN=$GITHUB_AUTO_FIX_TOKEN" >> gradle.properties
-          echo "GITHUB_REPO_SLUG=$GITHUB_REPO_SLUG" >> gradle.properties
-          echo "GITHUB_AUTO_FIX_TOKEN=$GITHUB_AUTO_FIX_TOKEN" >> local.properties
-          echo "GITHUB_REPO_SLUG=$GITHUB_REPO_SLUG" >> local.properties
           sed -i "s/versionCode = 1/versionCode = ${{ github.run_number }}/g; s/versionCode 1/versionCode ${{ github.run_number }}/g" app/build.gradle*
           sed -i "s/versionName = \"1.0\"/versionName = \"1.0.${{ github.run_number }}\"/g; s/versionName \"1.0\"/versionName \"1.0.${{ github.run_number }}\"/g" app/build.gradle*
+
+          # Limpiar posibles campos previos e inyectar directamente GITHUB_REPO_SLUG y GITHUB_AUTO_FIX_TOKEN en BuildConfig
+          sed -i '/GITHUB_REPO_SLUG/d; /GITHUB_AUTO_FIX_TOKEN/d' app/build.gradle*
+          if [ -f "app/build.gradle.kts" ]; then
+            sed -i "s/defaultConfig {/defaultConfig {\n        buildConfigField(\"String\", \"GITHUB_REPO_SLUG\", \"\\\\\"$GITHUB_REPO_SLUG\\\\\"\")\n        buildConfigField(\"String\", \"GITHUB_AUTO_FIX_TOKEN\", \"\\\\\"$GITHUB_AUTO_FIX_TOKEN\\\\\"\")/g" app/build.gradle.kts
+          elif [ -f "app/build.gradle" ]; then
+            sed -i "s/defaultConfig {/defaultConfig {\n        buildConfigField 'String', 'GITHUB_REPO_SLUG', '\"$GITHUB_REPO_SLUG\"'\n        buildConfigField 'String', 'GITHUB_AUTO_FIX_TOKEN', '\"$GITHUB_AUTO_FIX_TOKEN\"'/g" app/build.gradle
+          fi
 
       - name: Dar permisos a Gradle
         run: chmod +x ./gradlew
