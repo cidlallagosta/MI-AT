@@ -130,4 +130,40 @@
     <string name="customize_system_settings">System app settings</string>
     <string name="customize_done">Done</string>
     <string name="drawer_refresh_apps">Refresh list</string>
+
+    <!-- Coolwalk -->
+    <string name="coolwalk_search_hint">Search destination…</string>
+    <string name="coolwalk_nav_open">Tap to navigate</string>
+    <string name="coolwalk_favorites_title">Frequent destinations</string>
+    <string name="coolwalk_favorites_edit">Edit</string>
+    <string name="coolwalk_media_idle">No active playback</string>
+    <string name="coolwalk_media_tap_open">Tap to open %1$s</string>
+    <string name="coolwalk_media_permission_hint">Enable notification access to read Spotify, Audible, or Mi RADIO</string>
+    <string name="coolwalk_media_grant">Grant access</string>
+    <string name="coolwalk_drawer_exit">Exit</string>
+    <string name="coolwalk_drawer_settings">Settings</string>
+    <string name="coolwalk_dock_apps">Apps</string>
+    <string name="coolwalk_dock_dashboard">Split Dashboard</string>
+    <string name="coolwalk_dock_mic">Voice assistant</string>
+    <string name="coolwalk_dock_settings">MI🤖AT Settings</string>
+    <string name="coolwalk_floating_dock_title">Keep floating bottom bar over other apps</string>
+    <string name="coolwalk_floating_dock_subtitle">Keeps the bottom dock visible over full-screen Maps, Audible, or Mi RADIO</string>
+    <string name="coolwalk_section_title">Coolwalk interface &amp; defaults</string>
+    <string name="coolwalk_default_map_title">Default maps / navigation app</string>
+    <string name="coolwalk_default_music_title">Default music / radio app</string>
+    <string name="coolwalk_default_auto">Automatic</string>
+    <string name="coolwalk_media_listener_title">Media playback reader</string>
+    <string name="coolwalk_media_listener_on">Enabled · Reading MediaSession</string>
+    <string name="coolwalk_media_listener_off">Permission required · Tap to enable</string>
+    <string name="coolwalk_overlay_status_on">Display-over-apps permission granted</string>
+    <string name="coolwalk_overlay_status_off">Requires \"Display over other apps\" permission</string>
+    <string name="coolwalk_favorites_dialog_title">Edit frequent destinations</string>
+    <string name="coolwalk_fav_label">Label</string>
+    <string name="coolwalk_fav_query">Address or search</string>
+    <string name="coolwalk_save">Save</string>
+    <string name="coolwalk_cancel">Cancel</string>
+    <string name="coolwalk_page_indicator">Page %1$d of %2$d</string>
+    <string name="coolwalk_overlay_notif_channel">MI🤖AT Floating Bar</string>
+    <string name="coolwalk_overlay_notif_title">MI🤖AT active</string>
+    <string name="coolwalk_overlay_notif_text">Bottom dock overlay active over other apps</string>
 </resources>

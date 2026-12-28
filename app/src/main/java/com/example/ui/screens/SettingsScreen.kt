@@ -73,9 +73,21 @@ import com.example.ui.theme.AlertCoral
 import com.example.ui.theme.ElectricBlue
 import com.example.ui.theme.MirrorAmber
 
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.EditLocationAlt
+import androidx.compose.material.icons.outlined.Layers
+import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.NotificationsActive
+
 @Composable
 fun SettingsScreen(
     state: AutoLinkUiState,
+    defaultMapLabel: String,
+    defaultMusicLabel: String,
     onBack: () -> Unit,
     onOpenBtPicker: () -> Unit,
     onOpenHotspotSettings: () -> Unit,
@@ -91,6 +103,12 @@ fun SettingsScreen(
     onToggleVoiceAnnouncements: (Boolean) -> Unit,
     onTestVoiceAudioFocus: () -> Unit,
     onClearAuditLog: () -> Unit,
+    onToggleFloatingDock: (Boolean) -> Unit,
+    onOpenOverlayPermission: () -> Unit,
+    onOpenMapPicker: () -> Unit,
+    onOpenMusicPicker: () -> Unit,
+    onOpenMediaListenerSettings: () -> Unit,
+    onOpenFavoritesEditor: () -> Unit,
     onToggleAutoCheckUpdates: (Boolean) -> Unit,
     onCheckUpdates: () -> Unit,
     onDownloadUpdate: (ReleaseInfo) -> Unit,
@@ -105,7 +123,7 @@ fun SettingsScreen(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
-            .windowInsetsPadding(WindowInsets.safeDrawing),
+            .windowInsetsPadding(WindowInsets.statusBars.union(WindowInsets.displayCutout)),
     ) {
         // Top Bar
         Row(
@@ -238,6 +256,71 @@ fun SettingsScreen(
                                 )
                             }
                         }
+                    }
+                }
+
+                // 1.2 COOLWALK DOCK, FLOATING BAR OVER APPS & DEFAULT APPS
+                item {
+                    SettingsSectionCard(
+                        title = stringResource(R.string.coolwalk_section_title),
+                        icon = Icons.Outlined.Dashboard,
+                    ) {
+                        SettingsToggleRow(
+                            title = stringResource(R.string.coolwalk_floating_dock_title),
+                            subtitle = if (state.isOverlayPermissionGranted) {
+                                stringResource(R.string.coolwalk_overlay_status_on)
+                            } else {
+                                stringResource(R.string.coolwalk_overlay_status_off)
+                            },
+                            checked = state.settings.floatingDockEnabled && state.isOverlayPermissionGranted,
+                            onCheckedChange = onToggleFloatingDock,
+                        )
+                        if (!state.isOverlayPermissionGranted) {
+                            OutlinedButton(
+                                onClick = onOpenOverlayPermission,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("settings_grant_overlay_button"),
+                            ) {
+                                Icon(Icons.Outlined.Layers, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Conceder permiso de superposición")
+                            }
+                        }
+                        SettingsActionRow(
+                            title = stringResource(R.string.coolwalk_default_map_title),
+                            subtitle = defaultMapLabel,
+                            actionLabel = "Cambiar",
+                            onClick = onOpenMapPicker,
+                            testTag = "settings_map_picker_button",
+                        )
+                        SettingsActionRow(
+                            title = stringResource(R.string.coolwalk_default_music_title),
+                            subtitle = defaultMusicLabel,
+                            actionLabel = "Cambiar",
+                            onClick = onOpenMusicPicker,
+                            testTag = "settings_music_picker_button",
+                        )
+                        SettingsActionRow(
+                            title = stringResource(R.string.coolwalk_media_listener_title),
+                            subtitle = if (state.isNotificationListenerGranted) {
+                                stringResource(R.string.coolwalk_media_listener_on)
+                            } else {
+                                stringResource(R.string.coolwalk_media_listener_off)
+                            },
+                            actionLabel = if (state.isNotificationListenerGranted) "Ajustes" else "Activar",
+                            onClick = onOpenMediaListenerSettings,
+                            testTag = "settings_media_listener_button",
+                        )
+                        SettingsActionRow(
+                            title = stringResource(R.string.coolwalk_favorites_title),
+                            subtitle = state.settings.favoriteDestinations.joinToString(" · ") { it.label },
+                            actionLabel = stringResource(R.string.coolwalk_favorites_edit),
+                            onClick = onOpenFavoritesEditor,
+                            testTag = "settings_edit_favorites_button",
+                        )
                     }
                 }
 

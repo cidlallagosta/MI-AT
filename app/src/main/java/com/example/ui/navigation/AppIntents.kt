@@ -11,17 +11,63 @@ object AppIntents {
         return launchSafe(context, Intent(Intent.ACTION_DIAL))
     }
 
-    fun openNavigation(context: Context, query: String = ""): Boolean {
+    fun openNavigation(
+        context: Context,
+        query: String = "",
+        preferredPackage: String = "",
+    ): Boolean {
         val uri = if (query.isBlank()) {
             Uri.parse("geo:0,0?q=")
         } else {
             Uri.parse("geo:0,0?q=${Uri.encode(query)}")
         }
-        val mapIntent = Intent(Intent.ACTION_VIEW, uri)
-        return launchSafe(context, mapIntent)
+
+        if (preferredPackage.isNotBlank()) {
+            if (query.isNotBlank()) {
+                val targeted = Intent(Intent.ACTION_VIEW, uri).setPackage(preferredPackage)
+                if (launchSafe(context, targeted)) return true
+            }
+            val launch = context.packageManager.getLaunchIntentForPackage(preferredPackage)
+            if (launch != null && launchSafe(context, launch)) return true
+        }
+
+        val knownMaps = listOf(
+            "com.google.android.apps.maps",
+            "com.generalmagic.magicearth",
+            "com.waze",
+        )
+        if (query.isNotBlank()) {
+            for (pkg in knownMaps) {
+                val targeted = Intent(Intent.ACTION_VIEW, uri).setPackage(pkg)
+                if (launchSafe(context, targeted)) return true
+            }
+            if (launchSafe(context, Intent(Intent.ACTION_VIEW, uri))) return true
+        }
+        for (pkg in knownMaps) {
+            val launch = context.packageManager.getLaunchIntentForPackage(pkg)
+            if (launch != null && launchSafe(context, launch)) return true
+        }
+        return launchSafe(context, Intent(Intent.ACTION_VIEW, uri))
     }
 
-    fun openMusicApp(context: Context): Boolean {
+    fun openMusicApp(context: Context, preferredPackage: String = ""): Boolean {
+        if (preferredPackage.isNotBlank()) {
+            val launch = context.packageManager.getLaunchIntentForPackage(preferredPackage)
+            if (launch != null && launchSafe(context, launch)) return true
+        }
+        val knownMedia = listOf(
+            "com.miradio.v2",
+            "com.aistudio.miradio.v2",
+            "com.spotify.music",
+            "com.audible.application",
+            "com.syu.radio",
+            "com.xyauto.radio",
+            "com.android.fmradio",
+        )
+        for (pkg in knownMedia) {
+            val launch = context.packageManager.getLaunchIntentForPackage(pkg)
+            if (launch != null && launchSafe(context, launch)) return true
+        }
         val intent = Intent(Intent.ACTION_MAIN).apply {
             addCategory(Intent.CATEGORY_APP_MUSIC)
         }
@@ -141,12 +187,31 @@ object AppIntents {
             launchSafe(context, Intent(Intent.ACTION_DIAL))
     }
 
-    fun openInstalledApp(context: Context, packageName: String, activityName: String): Boolean {
-        val explicit = Intent(Intent.ACTION_MAIN).apply {
-            addCategory(Intent.CATEGORY_LAUNCHER)
-            setClassName(packageName, activityName)
+    /**
+     * Launches system speech recognizer (Assistant / RecognizerIntent) or falls back to Llamada por voz.
+     */
+    fun openVoiceAssistantOrRecognizer(context: Context): Boolean {
+        val recognizer = Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(
+                android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
+            )
+            putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "MI🤖AT")
         }
-        if (launchSafe(context, explicit)) return true
+        if (launchSafe(context, Intent(Intent.ACTION_ASSIST))) return true
+        if (launchSafe(context, Intent(Intent.ACTION_VOICE_COMMAND))) return true
+        if (launchSafe(context, recognizer)) return true
+        return openVoiceCall(context)
+    }
+
+    fun openInstalledApp(context: Context, packageName: String, activityName: String = ""): Boolean {
+        if (activityName.isNotBlank()) {
+            val explicit = Intent(Intent.ACTION_MAIN).apply {
+                addCategory(Intent.CATEGORY_LAUNCHER)
+                setClassName(packageName, activityName)
+            }
+            if (launchSafe(context, explicit)) return true
+        }
         val fallback = context.packageManager.getLaunchIntentForPackage(packageName) ?: return false
         return launchSafe(context, fallback)
     }
@@ -154,6 +219,21 @@ object AppIntents {
     fun openSystemAppSettings(context: Context): Boolean {
         return launchSafe(context, Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS)) ||
             launchSafe(context, Intent(Settings.ACTION_SETTINGS))
+    }
+
+    fun openNotificationListenerSettings(context: Context): Boolean {
+        return launchSafe(context, Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) ||
+            launchSafe(context, Intent(Settings.ACTION_SETTINGS))
+    }
+
+    fun openOverlayPermissionSettings(context: Context): Boolean {
+        return launchSafe(
+            context,
+            Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:${context.packageName}"),
+            ),
+        ) || launchSafe(context, Intent(Settings.ACTION_SETTINGS))
     }
 
     private fun launchSafe(context: Context, intent: Intent): Boolean {

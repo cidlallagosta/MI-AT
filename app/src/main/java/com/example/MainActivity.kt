@@ -2,6 +2,7 @@ package com.example
 
 import android.Manifest
 import android.content.ContextWrapper
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -20,11 +21,13 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -33,7 +36,9 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
@@ -46,25 +51,36 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.autofix.UpdateUiState
 import com.example.model.AppScreen
+import com.example.model.CoolwalkViewMode
 import com.example.model.ThemePreference
-import com.example.util.LocaleHelper
+import com.example.overlay.FloatingDockService
 import com.example.ui.components.BluetoothDevicePickerDialog
+import com.example.ui.components.CoolwalkBottomDock
+import com.example.ui.components.DefaultAppPickerDialog
+import com.example.ui.components.FavoriteDestinationsEditorDialog
 import com.example.ui.components.FloatingUpdateBanner
 import com.example.ui.navigation.AppIntents
 import com.example.ui.screens.ActiveConsoleScreen
+import com.example.ui.screens.CoolwalkAppDrawerScreen
+import com.example.ui.screens.CoolwalkDashboardScreen
 import com.example.ui.screens.DiagnosticsScreen
-import com.example.ui.screens.HubScreen
 import com.example.ui.screens.SafeModeScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.AutoLink5Theme
+import com.example.util.LocaleHelper
 import com.example.viewmodel.AutoLinkViewModel
 
 class MainActivity : ComponentActivity() {
+    private var pendingNavAction by mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        pendingNavAction = intent?.getStringExtra(FloatingDockService.EXTRA_NAVIGATION_ACTION)
         setContent {
             AutoLink5App(
+                pendingNavAction = pendingNavAction,
+                onConsumeNavAction = { pendingNavAction = null },
                 onSetKeepScreenOn = { keepOn ->
                     if (keepOn) {
                         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -78,10 +94,28 @@ class MainActivity : ComponentActivity() {
             )
         }
     }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        pendingNavAction = intent.getStringExtra(FloatingDockService.EXTRA_NAVIGATION_ACTION)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        FloatingDockService.setAppInForeground(true)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        FloatingDockService.setAppInForeground(false)
+    }
 }
 
 @Composable
 private fun AutoLink5App(
+    pendingNavAction: String?,
+    onConsumeNavAction: () -> Unit,
     onSetKeepScreenOn: (Boolean) -> Unit,
     onExitApp: () -> Unit,
     viewModel: AutoLinkViewModel = viewModel(),
@@ -96,6 +130,18 @@ private fun AutoLink5App(
         ThemePreference.SYSTEM -> isSystemInDarkTheme()
     }
 
+    // Handle navigation shortcuts coming from the optional floating overlay dock
+    LaunchedEffect(pendingNavAction) {
+        when (pendingNavAction) {
+            FloatingDockService.EXTRA_OPEN_DRAWER -> viewModel.showCoolwalkView(CoolwalkViewMode.APP_DRAWER)
+            FloatingDockService.EXTRA_OPEN_DASHBOARD -> viewModel.showCoolwalkView(CoolwalkViewMode.DASHBOARD)
+            FloatingDockService.EXTRA_OPEN_SETTINGS -> viewModel.navigateTo(AppScreen.SETTINGS)
+        }
+        if (pendingNavAction != null) {
+            onConsumeNavAction()
+        }
+    }
+
     // Keep screen awake ONLY while a manually activated session is running
     val keepAwakeNow = state.isSessionActive && state.settings.keepScreenOnWhileActive
     DisposableEffect(keepAwakeNow) {
@@ -103,7 +149,7 @@ private fun AutoLink5App(
         onDispose { onSetKeepScreenOn(false) }
     }
 
-    // Check GitHub Releases on ON_RESUME when the Settings switch is enabled
+    // Check GitHub Releases & refresh media/overlay permissions on ON_RESUME
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -142,6 +188,55 @@ private fun AutoLink5App(
         viewModel.clearSnackbar()
     }
 
+    val defaultMapLabel = remember(state.settings.defaultMapPackage, state.installedApps) {
+        val pkg = state.settings.defaultMapPackage
+        if (pkg.isBlank()) {
+            "Mapas (Auto)"
+        } else {
+            state.installedApps.firstOrNull { it.packageName == pkg }?.label ?: pkg
+        }
+    }
+
+    val defaultMusicLabel = remember(state.settings.defaultMusicPackage, state.installedApps) {
+        val pkg = state.settings.defaultMusicPackage
+        if (pkg.isBlank()) {
+            "Música / Radio"
+        } else {
+            state.installedApps.firstOrNull { it.packageName == pkg }?.label ?: pkg
+        }
+    }
+
+    val launchNavigationWithQuery: (String) -> Unit = { query ->
+        val pref = state.settings.defaultMapPackage
+        if (pref.isNotBlank()) {
+            viewModel.recordRecentAppLaunch(pref)
+        }
+        if (!AppIntents.openNavigation(context, query = query, preferredPackage = pref)) {
+            viewModel.showSnackbar("No se encontró aplicación de Mapas / Navegación")
+        }
+    }
+
+    val launchDefaultMusic: () -> Unit = {
+        val mediaPkg = state.activeMedia.packageName
+        val targetPkg = if (!mediaPkg.isNullOrBlank()) mediaPkg else state.settings.defaultMusicPackage
+        if (targetPkg.isNotBlank()) {
+            if (AppIntents.openInstalledApp(context, targetPkg)) {
+                viewModel.recordRecentAppLaunch(targetPkg)
+            } else if (!AppIntents.openMusicApp(context, state.settings.defaultMusicPackage)) {
+                viewModel.showSnackbar("No se encontró app de Música o Radio")
+            }
+        } else if (!AppIntents.openMusicApp(context, state.settings.defaultMusicPackage)) {
+            viewModel.showSnackbar("No se encontró app de Música o Radio")
+        }
+    }
+
+    val launchVoiceAssistant: () -> Unit = {
+        viewModel.requestVoiceFocusBriefly()
+        if (!AppIntents.openVoiceAssistantOrRecognizer(context)) {
+            viewModel.showSnackbar("No se encontró asistente ni reconocimiento de voz")
+        }
+    }
+
     val baseConfiguration = LocalConfiguration.current
     val resolvedLocale = remember(state.settings.languagePreference, baseConfiguration) {
         LocaleHelper.resolveLocale(state.settings.languagePreference)
@@ -160,255 +255,336 @@ private fun AutoLink5App(
         LocalConfiguration provides localizedConfig,
         LocalContext provides localizedContext,
     ) {
-    AutoLink5Theme(darkTheme = useDarkTheme) {
-        Scaffold(
-            snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
-            containerColor = androidx.compose.material3.MaterialTheme.colorScheme.background,
-            contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
-        ) { _ ->
-            Box(
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                AnimatedContent(
-                    targetState = state.currentScreen,
-                    transitionSpec = { fadeIn(tween(220)) togetherWith fadeOut(tween(180)) },
-                    label = "autolink_screen_transition",
-                ) { screen ->
-                    when (screen) {
-                        AppScreen.HUB -> HubScreen(
-                            state = state,
-                            onSelectMode = viewModel::selectModeOnHub,
-                            onTogglePrimaryMode = viewModel::togglePrimaryHubMode,
-                            onToggleMirrorTransport = viewModel::toggleMirrorTransport,
-                            onActivateManual = viewModel::activateSessionManually,
-                            onResumeActiveConsole = {
-                                viewModel.navigateTo(AppScreen.ACTIVE_CONSOLE)
-                            },
-                            onOpenSettings = { viewModel.navigateTo(AppScreen.SETTINGS) },
-                            onOpenDiagnostics = { viewModel.navigateTo(AppScreen.DIAGNOSTICS) },
-                            onOpenBtPicker = { viewModel.openBtPicker(true) },
-                            onOpenWifiSettings = {
-                                if (!AppIntents.openWifiSettings(context)) {
-                                    viewModel.showSnackbar("No se pudieron abrir los ajustes de Wi-Fi")
-                                }
-                            },
-                            onOpenCastSettings = {
-                                if (!AppIntents.openCastSettings(context)) {
-                                    viewModel.showSnackbar("Este dispositivo no tiene ajustes de Cast disponibles")
-                                }
-                            },
-                            onOpenCarLauncher = {
-                                if (!AppIntents.openCarLauncher(context)) {
-                                    viewModel.showSnackbar("No se encontró Launcher de coche")
-                                }
-                            },
-                            onOpenCarRadio = {
-                                if (!AppIntents.openCarRadio(context)) {
-                                    viewModel.showSnackbar("No se encontró MI-RADIO-V2 ni app de radio")
-                                }
-                            },
-                            onOpenVoiceCall = {
-                                viewModel.requestVoiceFocusBriefly()
-                                if (!AppIntents.openVoiceCall(context)) {
-                                    viewModel.showSnackbar("No se encontró asistente ni marcador de voz")
-                                }
-                            },
-                        )
+        AutoLink5Theme(darkTheme = useDarkTheme) {
+            Scaffold(
+                snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+                containerColor = MaterialTheme.colorScheme.background,
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            ) { _ ->
+                Column(modifier = Modifier.fillMaxSize()) {
+                    // Main content area above the persistent Coolwalk bottom dock
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxSize(),
+                    ) {
+                        AnimatedContent(
+                            targetState = state.currentScreen,
+                            transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(160)) },
+                            label = "coolwalk_screen_transition",
+                        ) { screen ->
+                            when (screen) {
+                                AppScreen.HUB -> {
+                                    AnimatedContent(
+                                        targetState = state.coolwalkViewMode,
+                                        transitionSpec = { fadeIn(tween(200)) togetherWith fadeOut(tween(160)) },
+                                        label = "coolwalk_hub_view_transition",
+                                    ) { mode ->
+                                        when (mode) {
+                                            CoolwalkViewMode.DASHBOARD -> CoolwalkDashboardScreen(
+                                                state = state,
+                                                defaultMapLabel = defaultMapLabel,
+                                                defaultMusicLabel = defaultMusicLabel,
+                                                onSearchDestination = launchNavigationWithQuery,
+                                                onOpenDefaultMaps = { launchNavigationWithQuery("") },
+                                                onVoiceSearch = launchVoiceAssistant,
+                                                onEditFavorites = { viewModel.openFavoriteEditor(true) },
+                                                onOpenMediaApp = launchDefaultMusic,
+                                                onMediaPrev = viewModel::mediaPrevious,
+                                                onMediaPlayPause = viewModel::mediaPlayPause,
+                                                onMediaNext = viewModel::mediaNext,
+                                                onGrantMediaAccess = {
+                                                    AppIntents.openNotificationListenerSettings(context)
+                                                },
+                                            )
 
-                        AppScreen.ACTIVE_CONSOLE -> ActiveConsoleScreen(
+                                            CoolwalkViewMode.APP_DRAWER -> CoolwalkAppDrawerScreen(
+                                                state = state,
+                                                loadAppIcon = viewModel::loadAppIcon,
+                                                onExitToLauncher = {
+                                                    viewModel.releaseAudioBeforeExit()
+                                                    if (!AppIntents.openCarLauncher(context)) {
+                                                        onExitApp()
+                                                    }
+                                                },
+                                                onOpenSettings = { viewModel.navigateTo(AppScreen.SETTINGS) },
+                                                onLaunchApp = { app ->
+                                                    if (AppIntents.openInstalledApp(context, app.packageName, app.activityName)) {
+                                                        viewModel.recordRecentAppLaunch(app.packageName)
+                                                    } else {
+                                                        viewModel.showSnackbar("No se pudo abrir ${app.label}")
+                                                    }
+                                                },
+                                            )
+                                        }
+                                    }
+                                }
+
+                                AppScreen.ACTIVE_CONSOLE -> ActiveConsoleScreen(
+                                    state = state,
+                                    onBackToHub = { viewModel.navigateTo(AppScreen.HUB) },
+                                    onEndTrip = viewModel::deactivateSessionAndReturnToStandby,
+                                    onOpenPhone = {
+                                        if (!AppIntents.openDialer(context)) {
+                                            viewModel.showSnackbar("No se encontró aplicación de Teléfono")
+                                        }
+                                    },
+                                    onOpenMaps = { launchNavigationWithQuery("") },
+                                    onOpenMusic = launchDefaultMusic,
+                                    onOpenMessages = {
+                                        if (!AppIntents.openMessagesApp(context)) {
+                                            viewModel.showSnackbar("No se encontró aplicación de Mensajes")
+                                        }
+                                    },
+                                    onOpenCalendar = {
+                                        if (!AppIntents.openCalendarApp(context)) {
+                                            viewModel.showSnackbar("No se encontró aplicación de Calendario")
+                                        }
+                                    },
+                                    onOpenAndroidAuto = {
+                                        if (!AppIntents.openAndroidAutoOrSettings(context)) {
+                                            viewModel.showSnackbar("Android Auto no está instalado en este terminal")
+                                        }
+                                    },
+                                    onOpenCast = {
+                                        if (!AppIntents.openCastSettings(context)) {
+                                            viewModel.showSnackbar("No se pudo abrir la proyección de pantalla")
+                                        }
+                                    },
+                                    onOpenDiagnostics = { viewModel.navigateTo(AppScreen.DIAGNOSTICS) },
+                                    onOpenSettings = { viewModel.navigateTo(AppScreen.SETTINGS) },
+                                    onOpenCarLauncher = {
+                                        if (!AppIntents.openCarLauncher(context)) {
+                                            viewModel.showSnackbar("No se encontró Launcher de coche")
+                                        }
+                                    },
+                                    onOpenCarRadio = {
+                                        if (!AppIntents.openCarRadio(context)) {
+                                            viewModel.showSnackbar("No se encontró MI-RADIO-V2 ni app de radio")
+                                        }
+                                    },
+                                    onOpenVoiceCall = launchVoiceAssistant,
+                                    loadAppIcon = viewModel::loadAppIcon,
+                                    onLaunchInstalledApp = { app ->
+                                        if (AppIntents.openInstalledApp(context, app.packageName, app.activityName)) {
+                                            viewModel.recordRecentAppLaunch(app.packageName)
+                                        } else {
+                                            viewModel.showSnackbar("No se pudo abrir ${app.label}")
+                                        }
+                                    },
+                                    onRefreshApps = viewModel::refreshInstalledApps,
+                                    onSetCustomFilter = viewModel::setShowCustomAppsOnly,
+                                    onOpenCustomizeApps = { viewModel.setCustomizeAppsDialogVisible(true) },
+                                    onOpenSystemAppSettings = {
+                                        if (!AppIntents.openSystemAppSettings(context)) {
+                                            viewModel.navigateTo(AppScreen.SETTINGS)
+                                        }
+                                    },
+                                    onExitApp = {
+                                        viewModel.releaseAudioBeforeExit()
+                                        onExitApp()
+                                    },
+                                    onMediaPrev = viewModel::mediaPrevious,
+                                    onMediaPlayPause = viewModel::mediaPlayPause,
+                                    onMediaNext = viewModel::mediaNext,
+                                    onVolumeChange = viewModel::setMediaVolume,
+                                )
+
+                                AppScreen.SETTINGS -> SettingsScreen(
+                                    state = state,
+                                    defaultMapLabel = defaultMapLabel,
+                                    defaultMusicLabel = defaultMusicLabel,
+                                    onBack = viewModel::navigateBack,
+                                    onOpenBtPicker = { viewModel.openBtPicker(true) },
+                                    onOpenHotspotSettings = {
+                                        if (!AppIntents.openHotspotSettings(context)) {
+                                            viewModel.showSnackbar("No se pudieron abrir los ajustes de Zona Wi-Fi")
+                                        }
+                                    },
+                                    onSimulateReconnectTest = viewModel::simulateCarReconnectTest,
+                                    onSelectTheme = viewModel::updateThemePreference,
+                                    onSelectLanguage = viewModel::updateLanguagePreference,
+                                    onSelectDockSide = viewModel::updateDockSide,
+                                    onSelectAudioRoute = viewModel::updateAudioRoute,
+                                    onSelectDisplayPreset = viewModel::updateDisplayPreset,
+                                    onToggleKeepScreenOn = viewModel::updateKeepScreenOn,
+                                    onToggleRecommend5Ghz = viewModel::updateRecommend5Ghz,
+                                    onToggleNotifyUsbOnly = viewModel::updateNotifyUsbOnly,
+                                    onToggleVoiceAnnouncements = viewModel::updateVoiceAnnouncements,
+                                    onTestVoiceAudioFocus = viewModel::testVoiceAudioFocus,
+                                    onClearAuditLog = viewModel::clearAuditLog,
+                                    onToggleFloatingDock = { enabled ->
+                                        val ok = viewModel.setFloatingDockEnabled(enabled)
+                                        if (!ok) {
+                                            AppIntents.openOverlayPermissionSettings(context)
+                                        }
+                                    },
+                                    onOpenOverlayPermission = {
+                                        AppIntents.openOverlayPermissionSettings(context)
+                                    },
+                                    onOpenMapPicker = { viewModel.openDefaultAppPicker("map") },
+                                    onOpenMusicPicker = { viewModel.openDefaultAppPicker("music") },
+                                    onOpenMediaListenerSettings = {
+                                        AppIntents.openNotificationListenerSettings(context)
+                                    },
+                                    onOpenFavoritesEditor = { viewModel.openFavoriteEditor(true) },
+                                    onToggleAutoCheckUpdates = viewModel::setAutoCheckUpdatesEnabled,
+                                    onCheckUpdates = viewModel::checkForUpdates,
+                                    onDownloadUpdate = { release -> viewModel.downloadUpdate(release, autoInstall = true) },
+                                    onInstallUpdate = viewModel::installDownloadedApk,
+                                    onSendTestAutoFixReport = viewModel::sendTestAutoFixReport,
+                                    onRetryAutoFixReports = viewModel::retryAutoFixReports,
+                                )
+
+                                AppScreen.SAFE_MODE -> SafeModeScreen(
+                                    state = state,
+                                    onRetryReports = viewModel::retryAutoFixReports,
+                                    onCheckUpdates = viewModel::checkForUpdates,
+                                    onDownloadUpdate = { release -> viewModel.downloadUpdate(release, autoInstall = true) },
+                                    onInstallUpdate = viewModel::installDownloadedApk,
+                                    onExitSafeMode = viewModel::exitSafeMode,
+                                    onCopiedNotice = viewModel::showSnackbar,
+                                )
+
+                                AppScreen.DIAGNOSTICS -> DiagnosticsScreen(
+                                    state = state,
+                                    onBack = viewModel::navigateBack,
+                                    onRefresh = viewModel::refreshTelemetry,
+                                    onRequestBtPermission = requestBtPermission,
+                                    onOpenWifiSettings = { AppIntents.openWifiSettings(context) },
+                                    onOpenBtSettings = { AppIntents.openBluetoothSettings(context) },
+                                    onOpenCastSettings = { AppIntents.openCastSettings(context) },
+                                )
+                            }
+                        }
+
+                        // Persistent floating OTA update bubble/banner (untouched behavior)
+                        val bannerTag = when (val upd = state.updateState) {
+                            is UpdateUiState.UpdateAvailable -> upd.release.tagName
+                            is UpdateUiState.Downloading -> upd.release.tagName
+                            is UpdateUiState.ReadyToInstall -> upd.release.tagName
+                            else -> null
+                        }
+                        val showFloatingUpdate = bannerTag != null &&
+                            bannerTag != state.dismissedUpdateTag &&
+                            (state.currentScreen == AppScreen.HUB || state.currentScreen == AppScreen.ACTIVE_CONSOLE)
+
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = showFloatingUpdate,
+                            enter = slideInVertically(initialOffsetY = { -it }) + fadeIn(tween(220)),
+                            exit = slideOutVertically(targetOffsetY = { -it }) + fadeOut(tween(180)),
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .windowInsetsPadding(WindowInsets.safeDrawing)
+                                .padding(top = 14.dp, start = 20.dp, end = 20.dp),
+                        ) {
+                            FloatingUpdateBanner(
+                                updateState = state.updateState,
+                                onDownloadAndInstall = { release -> viewModel.downloadUpdate(release, autoInstall = true) },
+                                onInstallApk = viewModel::installDownloadedApk,
+                                onDismiss = viewModel::dismissUpdateBanner,
+                            )
+                        }
+                    }
+
+                    // Persistent Coolwalk Bottom Navigation Dock (~72dp, translucent #16181D)
+                    if (state.currentScreen != AppScreen.SAFE_MODE) {
+                        CoolwalkBottomDock(
                             state = state,
-                            onBackToHub = { viewModel.navigateTo(AppScreen.HUB) },
-                            onEndTrip = viewModel::deactivateSessionAndReturnToStandby,
+                            loadAppIcon = viewModel::loadAppIcon,
+                            onToggleViewMode = viewModel::toggleCoolwalkViewMode,
+                            onVoiceClick = launchVoiceAssistant,
+                            onLaunchRecentPackage = { pkg ->
+                                if (AppIntents.openInstalledApp(context, pkg)) {
+                                    viewModel.recordRecentAppLaunch(pkg)
+                                } else {
+                                    viewModel.showSnackbar("No se pudo abrir la aplicación")
+                                }
+                            },
+                            onOpenDefaultMaps = { launchNavigationWithQuery("") },
+                            onOpenDefaultMusic = launchDefaultMusic,
                             onOpenPhone = {
                                 if (!AppIntents.openDialer(context)) {
                                     viewModel.showSnackbar("No se encontró aplicación de Teléfono")
                                 }
                             },
-                            onOpenMaps = {
-                                if (!AppIntents.openNavigation(context)) {
-                                    viewModel.showSnackbar("No se encontró aplicación de Mapas")
-                                }
-                            },
-                            onOpenMusic = {
-                                if (!AppIntents.openMusicApp(context)) {
-                                    viewModel.showSnackbar("Usa los controles multimedia o abre tu reproductor")
-                                }
-                            },
-                            onOpenMessages = {
-                                if (!AppIntents.openMessagesApp(context)) {
-                                    viewModel.showSnackbar("No se encontró aplicación de Mensajes")
-                                }
-                            },
-                            onOpenCalendar = {
-                                if (!AppIntents.openCalendarApp(context)) {
-                                    viewModel.showSnackbar("No se encontró aplicación de Calendario")
-                                }
-                            },
-                            onOpenAndroidAuto = {
-                                if (!AppIntents.openAndroidAutoOrSettings(context)) {
-                                    viewModel.showSnackbar("Android Auto no está instalado en este terminal")
-                                }
-                            },
-                            onOpenCast = {
-                                if (!AppIntents.openCastSettings(context)) {
-                                    viewModel.showSnackbar("No se pudo abrir la proyección de pantalla")
-                                }
-                            },
-                            onOpenDiagnostics = { viewModel.navigateTo(AppScreen.DIAGNOSTICS) },
-                            onOpenSettings = { viewModel.navigateTo(AppScreen.SETTINGS) },
-                            onOpenCarLauncher = {
-                                if (!AppIntents.openCarLauncher(context)) {
-                                    viewModel.showSnackbar("No se encontró Launcher de coche")
-                                }
-                            },
-                            onOpenCarRadio = {
-                                if (!AppIntents.openCarRadio(context)) {
-                                    viewModel.showSnackbar("No se encontró MI-RADIO-V2 ni app de radio")
-                                }
-                            },
-                            onOpenVoiceCall = {
-                                viewModel.requestVoiceFocusBriefly()
-                                if (!AppIntents.openVoiceCall(context)) {
-                                    viewModel.showSnackbar("No se encontró asistente ni marcador de voz")
-                                }
-                            },
-                            loadAppIcon = viewModel::loadAppIcon,
-                            onLaunchInstalledApp = { app ->
-                                if (!AppIntents.openInstalledApp(context, app.packageName, app.activityName)) {
-                                    viewModel.showSnackbar("No se pudo abrir ${app.label}")
-                                }
-                            },
-                            onRefreshApps = viewModel::refreshInstalledApps,
-                            onSetCustomFilter = viewModel::setShowCustomAppsOnly,
-                            onOpenCustomizeApps = { viewModel.setCustomizeAppsDialogVisible(true) },
-                            onOpenSystemAppSettings = {
-                                if (!AppIntents.openSystemAppSettings(context)) {
+                            onOpenSettings = {
+                                if (state.currentScreen == AppScreen.SETTINGS) {
+                                    viewModel.navigateBack()
+                                } else {
                                     viewModel.navigateTo(AppScreen.SETTINGS)
                                 }
                             },
-                            onExitApp = {
-                                viewModel.releaseAudioBeforeExit()
-                                onExitApp()
-                            },
-                            onMediaPrev = viewModel::mediaPrevious,
-                            onMediaPlayPause = viewModel::mediaPlayPause,
-                            onMediaNext = viewModel::mediaNext,
-                            onVolumeChange = viewModel::setMediaVolume,
-                        )
-
-                        AppScreen.SETTINGS -> SettingsScreen(
-                            state = state,
-                            onBack = viewModel::navigateBack,
-                            onOpenBtPicker = { viewModel.openBtPicker(true) },
-                            onOpenHotspotSettings = {
-                                if (!AppIntents.openHotspotSettings(context)) {
-                                    viewModel.showSnackbar("No se pudieron abrir los ajustes de Zona Wi-Fi")
+                            onOpenDiagnostics = {
+                                if (state.currentScreen == AppScreen.DIAGNOSTICS) {
+                                    viewModel.navigateBack()
+                                } else {
+                                    viewModel.navigateTo(AppScreen.DIAGNOSTICS)
                                 }
                             },
-                            onSimulateReconnectTest = viewModel::simulateCarReconnectTest,
-                            onSelectTheme = viewModel::updateThemePreference,
-                            onSelectLanguage = viewModel::updateLanguagePreference,
-                            onSelectDockSide = viewModel::updateDockSide,
-                            onSelectAudioRoute = viewModel::updateAudioRoute,
-                            onSelectDisplayPreset = viewModel::updateDisplayPreset,
-                            onToggleKeepScreenOn = viewModel::updateKeepScreenOn,
-                            onToggleRecommend5Ghz = viewModel::updateRecommend5Ghz,
-                            onToggleNotifyUsbOnly = viewModel::updateNotifyUsbOnly,
-                            onToggleVoiceAnnouncements = viewModel::updateVoiceAnnouncements,
-                            onTestVoiceAudioFocus = viewModel::testVoiceAudioFocus,
-                            onClearAuditLog = viewModel::clearAuditLog,
-                            onToggleAutoCheckUpdates = viewModel::setAutoCheckUpdatesEnabled,
-                            onCheckUpdates = viewModel::checkForUpdates,
-                            onDownloadUpdate = { release -> viewModel.downloadUpdate(release, autoInstall = true) },
-                            onInstallUpdate = viewModel::installDownloadedApk,
-                            onSendTestAutoFixReport = viewModel::sendTestAutoFixReport,
-                            onRetryAutoFixReports = viewModel::retryAutoFixReports,
-                        )
-
-                        AppScreen.SAFE_MODE -> SafeModeScreen(
-                            state = state,
-                            onRetryReports = viewModel::retryAutoFixReports,
-                            onCheckUpdates = viewModel::checkForUpdates,
-                            onDownloadUpdate = { release -> viewModel.downloadUpdate(release, autoInstall = true) },
-                            onInstallUpdate = viewModel::installDownloadedApk,
-                            onExitSafeMode = viewModel::exitSafeMode,
-                            onCopiedNotice = viewModel::showSnackbar,
-                        )
-
-                        AppScreen.DIAGNOSTICS -> DiagnosticsScreen(
-                            state = state,
-                            onBack = viewModel::navigateBack,
-                            onRefresh = viewModel::refreshTelemetry,
-                            onRequestBtPermission = requestBtPermission,
-                            onOpenWifiSettings = { AppIntents.openWifiSettings(context) },
-                            onOpenBtSettings = { AppIntents.openBluetoothSettings(context) },
-                            onOpenCastSettings = { AppIntents.openCastSettings(context) },
                         )
                     }
-                }
-
-                // Prominent floating OTA update bubble/banner on main driving screens
-                val bannerTag = when (val upd = state.updateState) {
-                    is UpdateUiState.UpdateAvailable -> upd.release.tagName
-                    is UpdateUiState.Downloading -> upd.release.tagName
-                    is UpdateUiState.ReadyToInstall -> upd.release.tagName
-                    else -> null
-                }
-                val showFloatingUpdate = bannerTag != null &&
-                    bannerTag != state.dismissedUpdateTag &&
-                    (state.currentScreen == AppScreen.HUB || state.currentScreen == AppScreen.ACTIVE_CONSOLE)
-
-                AnimatedVisibility(
-                    visible = showFloatingUpdate,
-                    enter = slideInVertically(initialOffsetY = { -it }) + fadeIn(tween(220)),
-                    exit = slideOutVertically(targetOffsetY = { -it }) + fadeOut(tween(180)),
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .windowInsetsPadding(WindowInsets.safeDrawing)
-                        .padding(top = 78.dp, start = 20.dp, end = 20.dp),
-                ) {
-                    FloatingUpdateBanner(
-                        updateState = state.updateState,
-                        onDownloadAndInstall = { release -> viewModel.downloadUpdate(release, autoInstall = true) },
-                        onInstallApk = viewModel::installDownloadedApk,
-                        onDismiss = viewModel::dismissUpdateBanner,
-                    )
                 }
             }
-        }
 
-        if (state.showBtPickerDialog) {
-            BluetoothDevicePickerDialog(
-                hasPermission = state.telemetry.hasBtPermission,
-                devices = state.telemetry.bondedDevices,
-                onRequestPermission = requestBtPermission,
-                onOpenSystemBluetooth = {
-                    viewModel.openBtPicker(false)
-                    AppIntents.openBluetoothSettings(context)
-                },
-                onSelectDevice = { dev ->
-                    viewModel.selectPreferredBtDevice(dev.name, dev.address)
-                },
-                onDismiss = { viewModel.openBtPicker(false) },
-            )
-        }
+            if (state.showBtPickerDialog) {
+                BluetoothDevicePickerDialog(
+                    hasPermission = state.telemetry.hasBtPermission,
+                    devices = state.telemetry.bondedDevices,
+                    onRequestPermission = requestBtPermission,
+                    onOpenSystemBluetooth = {
+                        viewModel.openBtPicker(false)
+                        AppIntents.openBluetoothSettings(context)
+                    },
+                    onSelectDevice = { dev ->
+                        viewModel.selectPreferredBtDevice(dev.name, dev.address)
+                    },
+                    onDismiss = { viewModel.openBtPicker(false) },
+                )
+            }
 
-        if (state.showCustomizeAppsDialog) {
-            com.example.ui.screens.CustomizeAppsDialog(
-                installedApps = state.installedApps,
-                hiddenPackages = state.settings.hiddenAppPackages,
-                loadAppIcon = viewModel::loadAppIcon,
-                onToggleApp = viewModel::toggleAppVisibility,
-                onShowAll = viewModel::showAllAppsInDrawer,
-                onOpenSystemAppSettings = {
-                    viewModel.setCustomizeAppsDialogVisible(false)
-                    if (!AppIntents.openSystemAppSettings(context)) {
-                        viewModel.navigateTo(AppScreen.SETTINGS)
-                    }
-                },
-                onDismiss = { viewModel.setCustomizeAppsDialogVisible(false) },
-            )
+            if (state.showCustomizeAppsDialog) {
+                com.example.ui.screens.CustomizeAppsDialog(
+                    installedApps = state.installedApps,
+                    hiddenPackages = state.settings.hiddenAppPackages,
+                    loadAppIcon = viewModel::loadAppIcon,
+                    onToggleApp = viewModel::toggleAppVisibility,
+                    onShowAll = viewModel::showAllAppsInDrawer,
+                    onOpenSystemAppSettings = {
+                        viewModel.setCustomizeAppsDialogVisible(false)
+                        if (!AppIntents.openSystemAppSettings(context)) {
+                            viewModel.navigateTo(AppScreen.SETTINGS)
+                        }
+                    },
+                    onDismiss = { viewModel.setCustomizeAppsDialogVisible(false) },
+                )
+            }
+
+            if (state.showFavoriteEditorDialog) {
+                FavoriteDestinationsEditorDialog(
+                    destinations = state.settings.favoriteDestinations,
+                    onSave = viewModel::saveFavoriteDestinations,
+                    onDismiss = { viewModel.openFavoriteEditor(false) },
+                )
+            }
+
+            when (state.showDefaultAppPickerFor) {
+                "map" -> DefaultAppPickerDialog(
+                    title = "App de mapas por defecto",
+                    installedApps = state.installedApps,
+                    selectedPackage = state.settings.defaultMapPackage,
+                    onSelect = viewModel::setDefaultMapPackage,
+                    onDismiss = { viewModel.openDefaultAppPicker(null) },
+                )
+                "music" -> DefaultAppPickerDialog(
+                    title = "App de música / radio por defecto",
+                    installedApps = state.installedApps,
+                    selectedPackage = state.settings.defaultMusicPackage,
+                    onSelect = viewModel::setDefaultMusicPackage,
+                    onDismiss = { viewModel.openDefaultAppPicker(null) },
+                )
+            }
         }
-    }
     }
 }
+

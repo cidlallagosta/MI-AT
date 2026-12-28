@@ -1,5 +1,6 @@
 package com.example.model
 
+import androidx.compose.ui.graphics.ImageBitmap
 import com.example.autofix.CrashReportRecord
 import com.example.autofix.GitHubConfigStatus
 import com.example.autofix.UpdateUiState
@@ -51,6 +52,28 @@ enum class AppScreen {
     DIAGNOSTICS,
     SAFE_MODE,
 }
+
+enum class CoolwalkViewMode {
+    DASHBOARD,
+    APP_DRAWER,
+}
+
+data class FavoriteDestination(
+    val id: String,
+    val label: String,
+    val query: String,
+    val iconKey: String = "place",
+)
+
+data class ActiveMediaState(
+    val title: String = "",
+    val artist: String = "",
+    val appLabel: String = "",
+    val packageName: String? = null,
+    val isPlaying: Boolean = false,
+    val hasActiveSession: Boolean = false,
+    val albumArt: ImageBitmap? = null,
+)
 
 enum class ThemePreference(val label: String) {
     DARK("Nocturno"),
@@ -149,6 +172,18 @@ data class PersistedSettings(
     val voiceAnnouncementsEnabled: Boolean = true,
     val hiddenAppPackages: Set<String> = emptySet(),
     val showCustomAppsOnly: Boolean = false,
+    val recentAppPackages: List<String> = emptyList(),
+    val defaultMapPackage: String = "",
+    val defaultMusicPackage: String = "",
+    val floatingDockEnabled: Boolean = false,
+    val favoriteDestinations: List<FavoriteDestination> = defaultFavoriteDestinations(),
+)
+
+fun defaultFavoriteDestinations(): List<FavoriteDestination> = listOf(
+    FavoriteDestination(id = "home", label = "Casa", query = "Casa", iconKey = "home"),
+    FavoriteDestination(id = "work", label = "Trabajo", query = "Trabajo", iconKey = "work"),
+    FavoriteDestination(id = "gas", label = "Gasolinera", query = "Gasolinera cercana", iconKey = "gas"),
+    FavoriteDestination(id = "fav", label = "Favorito", query = "Centro ciudad", iconKey = "star"),
 )
 
 data class AutoLinkUiState(
@@ -184,4 +219,10 @@ data class AutoLinkUiState(
     val installedApps: List<InstalledAppInfo> = emptyList(),
     val isLoadingApps: Boolean = false,
     val showCustomizeAppsDialog: Boolean = false,
+    val coolwalkViewMode: CoolwalkViewMode = CoolwalkViewMode.DASHBOARD,
+    val activeMedia: ActiveMediaState = ActiveMediaState(),
+    val isNotificationListenerGranted: Boolean = false,
+    val isOverlayPermissionGranted: Boolean = false,
+    val showFavoriteEditorDialog: Boolean = false,
+    val showDefaultAppPickerFor: String? = null, // "map" | "music" | null
 )

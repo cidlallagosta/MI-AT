@@ -18,6 +18,11 @@
     <!-- Self-update APK installation from GitHub Releases -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
+    <!-- Optional persistent bottom Coolwalk dock overlay over other apps -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
     <!-- Optional USB host detection for Wired Mirroring status -->
     <uses-feature
         android:name="android.hardware.usb.host"
@@ -29,7 +34,10 @@
     <queries>
         <package android:name="com.google.android.projection.gearhead" />
         <package android:name="com.google.android.apps.maps" />
+        <package android:name="com.generalmagic.magicearth" />
         <package android:name="com.waze" />
+        <package android:name="com.spotify.music" />
+        <package android:name="com.audible.application" />
         <package android:name="com.carlauncher.v2" />
         <package android:name="com.xyauto.launcher" />
         <package android:name="com.syu.launcher" />
@@ -39,6 +47,9 @@
         <package android:name="com.ts.mainui" />
         <package android:name="com.android.fmradio" />
         <package android:name="com.llamadaporvoz.app" />
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
         <intent>
             <action android:name="android.intent.action.DIAL" />
         </intent>
@@ -108,6 +119,27 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <!-- Reads active MediaSession metadata (Spotify, Audible, Mi RADIO, etc.) -->
+        <service
+            android:name=".media.MediaNotificationListenerService"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!-- Optional persistent bottom Coolwalk dock overlay over other full-screen apps -->
+        <service
+            android:name=".overlay.FloatingDockService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Automotive persistent bottom navigation dock overlay" />
+        </service>
     </application>
 
 </manifest>

@@ -2,6 +2,7 @@ package com.example.viewmodel
 
 import android.app.Application
 import android.content.Context
+import android.provider.Settings
 import android.view.KeyEvent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -14,17 +15,21 @@ import androidx.compose.ui.graphics.ImageBitmap
 import com.example.data.HardwareStatusMonitor
 import com.example.data.InstalledAppsRepository
 import com.example.data.PreferencesRepository
+import com.example.media.ActiveMediaMonitor
 import com.example.model.AppScreen
 import com.example.power.AccSleepAndNetworkMonitor
 import com.example.model.AudioRoute
 import com.example.model.AuditEvent
 import com.example.model.AuditEventType
 import com.example.model.AutoLinkUiState
+import com.example.model.CoolwalkViewMode
 import com.example.model.DisplayPreset
 import com.example.model.DockSide
+import com.example.model.FavoriteDestination
 import com.example.model.LanguagePreference
 import com.example.model.LinkMode
 import com.example.model.ThemePreference
+import com.example.overlay.FloatingDockService
 import com.example.util.LocaleHelper
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -63,6 +68,13 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
         onNetworkChanged = { online -> handleNetworkStateChanged(online) },
     )
 
+    private val activeMediaMonitor = ActiveMediaMonitor(
+        context = application.applicationContext,
+        onMediaStateChanged = { mediaState ->
+            _uiState.update { it.copy(activeMedia = mediaState) }
+        },
+    )
+
     private val _uiState = MutableStateFlow(
         AutoLinkUiState(
             currentTimeText = formatClockNow(),
@@ -89,6 +101,7 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
     init {
         hardwareMonitor.startListening()
         accSleepMonitor.start()
+        activeMediaMonitor.start()
         val appCtx = getApplication<Application>().applicationContext
         val safeModeOnBoot = CrashRecoveryManager.isSafeModeActive(appCtx)
         val (lastSummary, lastTrace) = CrashRecoveryManager.getLastCrashInfo(appCtx)
@@ -96,6 +109,8 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
         val savedReports = CrashRecoveryManager.loadReports(appCtx)
         val onlineNow = accSleepMonitor.isCurrentlyOnline()
         val autoCheckEnabled = otaPrefs.getBoolean(KEY_AUTO_CHECK_UPDATES, true)
+        val notifGranted = activeMediaMonitor.isPermissionGranted()
+        val overlayGranted = Settings.canDrawOverlays(appCtx)
 
         _uiState.update { state ->
             state.copy(
@@ -107,6 +122,8 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
                 crashReports = savedReports,
                 isOnline = onlineNow,
                 autoCheckUpdatesEnabled = autoCheckEnabled,
+                isNotificationListenerGranted = notifGranted,
+                isOverlayPermissionGranted = overlayGranted,
             )
         }
 
@@ -151,6 +168,11 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             repository.settingsFlow.collect { settings ->
                 _uiState.update { it.copy(settings = settings) }
+                FloatingDockService.sync(
+                    context = appCtx,
+                    enabled = settings.floatingDockEnabled,
+                    recents = settings.recentAppPackages,
+                )
             }
         }
         viewModelScope.launch {
@@ -184,6 +206,7 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
         super.onCleared()
         hardwareMonitor.stopListening()
         accSleepMonitor.stop()
+        activeMediaMonitor.stop()
         audioFocusHelper.release()
     }
 
@@ -231,8 +254,23 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun onAppResumed() {
+        val appCtx = getApplication<Application>().applicationContext
         val onlineNow = accSleepMonitor.isCurrentlyOnline()
-        _uiState.update { it.copy(isOnline = onlineNow) }
+        val notifGranted = activeMediaMonitor.isPermissionGranted()
+        val overlayGranted = Settings.canDrawOverlays(appCtx)
+        _uiState.update {
+            it.copy(
+                isOnline = onlineNow,
+                isNotificationListenerGranted = notifGranted,
+                isOverlayPermissionGranted = overlayGranted,
+            )
+        }
+        activeMediaMonitor.refresh()
+        FloatingDockService.sync(
+            context = appCtx,
+            enabled = _uiState.value.settings.floatingDockEnabled,
+            recents = _uiState.value.settings.recentAppPackages,
+        )
         if (_uiState.value.autoCheckUpdatesEnabled && onlineNow && !_uiState.value.isAccSleeping) {
             checkForUpdatesOnStartupOrReconnect()
         }
@@ -564,18 +602,112 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun toggleCoolwalkViewMode() {
+        _uiState.update { state ->
+            if (state.currentScreen != AppScreen.HUB) {
+                state.copy(
+                    currentScreen = AppScreen.HUB,
+                    coolwalkViewMode = CoolwalkViewMode.DASHBOARD,
+                )
+            } else {
+                val next = if (state.coolwalkViewMode == CoolwalkViewMode.DASHBOARD) {
+                    CoolwalkViewMode.APP_DRAWER
+                } else {
+                    CoolwalkViewMode.DASHBOARD
+                }
+                state.copy(coolwalkViewMode = next)
+            }
+        }
+    }
+
+    fun showCoolwalkView(mode: CoolwalkViewMode) {
+        _uiState.update {
+            it.copy(
+                currentScreen = AppScreen.HUB,
+                coolwalkViewMode = mode,
+            )
+        }
+    }
+
+    fun recordRecentAppLaunch(packageName: String) {
+        val selfPkg = getApplication<Application>().packageName
+        if (packageName.isBlank() || packageName == selfPkg) return
+        val current = _uiState.value.settings.recentAppPackages
+        val updated = (listOf(packageName) + current.filterNot { it == packageName }).take(4)
+        viewModelScope.launch {
+            repository.updateRecentAppPackages(updated)
+        }
+    }
+
+    fun setDefaultMapPackage(pkg: String) {
+        viewModelScope.launch { repository.updateDefaultMapPackage(pkg) }
+        _uiState.update { it.copy(showDefaultAppPickerFor = null) }
+    }
+
+    fun setDefaultMusicPackage(pkg: String) {
+        viewModelScope.launch { repository.updateDefaultMusicPackage(pkg) }
+        _uiState.update { it.copy(showDefaultAppPickerFor = null) }
+    }
+
+    fun setFloatingDockEnabled(enabled: Boolean): Boolean {
+        val appCtx = getApplication<Application>().applicationContext
+        val hasOverlay = Settings.canDrawOverlays(appCtx)
+        if (enabled && !hasOverlay) {
+            _uiState.update { it.copy(isOverlayPermissionGranted = false) }
+            showSnackbar("Concede permiso «Mostrar sobre otras apps» para activar la barra flotante")
+            return false
+        }
+        viewModelScope.launch {
+            repository.updateFloatingDockEnabled(enabled)
+        }
+        FloatingDockService.sync(appCtx, enabled, _uiState.value.settings.recentAppPackages)
+        return true
+    }
+
+    fun openFavoriteEditor(open: Boolean) {
+        _uiState.update { it.copy(showFavoriteEditorDialog = open) }
+    }
+
+    fun saveFavoriteDestinations(destinations: List<FavoriteDestination>) {
+        viewModelScope.launch {
+            repository.updateFavoriteDestinations(destinations)
+        }
+        _uiState.update {
+            it.copy(
+                showFavoriteEditorDialog = false,
+                statusSnackbar = "Destinos frecuentes actualizados",
+            )
+        }
+    }
+
+    fun openDefaultAppPicker(target: String?) {
+        if (target != null && _uiState.value.installedApps.isEmpty()) {
+            refreshInstalledApps()
+        }
+        _uiState.update { it.copy(showDefaultAppPickerFor = target) }
+    }
+
     fun mediaPlayPause() {
-        hardwareMonitor.dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+        val handled = activeMediaMonitor.togglePlayPause()
+        if (!handled) {
+            hardwareMonitor.dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+        }
         _uiState.update { it.copy(isPlayingIndicator = !it.isPlayingIndicator) }
     }
 
     fun mediaNext() {
-        hardwareMonitor.dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
+        val handled = activeMediaMonitor.skipNext()
+        if (!handled) {
+            hardwareMonitor.dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
+        }
         _uiState.update { it.copy(isPlayingIndicator = true) }
     }
 
     fun mediaPrevious() {
-        hardwareMonitor.dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+        val handled = activeMediaMonitor.skipPrevious()
+        if (!handled) {
+            hardwareMonitor.dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+        }
         _uiState.update { it.copy(isPlayingIndicator = true) }
     }
 

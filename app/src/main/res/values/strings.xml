@@ -130,4 +130,40 @@
     <string name="customize_system_settings">Ajustes de apps del sistema</string>
     <string name="customize_done">Listo</string>
     <string name="drawer_refresh_apps">Actualizar lista</string>
+
+    <!-- Coolwalk -->
+    <string name="coolwalk_search_hint">Buscar destino…</string>
+    <string name="coolwalk_nav_open">Tocar para navegar</string>
+    <string name="coolwalk_favorites_title">Destinos frecuentes</string>
+    <string name="coolwalk_favorites_edit">Editar</string>
+    <string name="coolwalk_media_idle">Sin reproducción activa</string>
+    <string name="coolwalk_media_tap_open">Pulsa para abrir %1$s</string>
+    <string name="coolwalk_media_permission_hint">Activa acceso a notificaciones para leer Spotify, Audible o Mi RADIO</string>
+    <string name="coolwalk_media_grant">Activar acceso</string>
+    <string name="coolwalk_drawer_exit">Salir</string>
+    <string name="coolwalk_drawer_settings">Ajustes</string>
+    <string name="coolwalk_dock_apps">Aplicaciones</string>
+    <string name="coolwalk_dock_dashboard">Panel dividido</string>
+    <string name="coolwalk_dock_mic">Asistente de voz</string>
+    <string name="coolwalk_dock_settings">Ajustes de MI🤖AT</string>
+    <string name="coolwalk_floating_dock_title">Mantener barra inferior flotante sobre otras apps</string>
+    <string name="coolwalk_floating_dock_subtitle">Muestra el dock inferior incluso al abrir Maps, Audible o Mi RADIO a pantalla completa</string>
+    <string name="coolwalk_section_title">Interfaz Coolwalk y accesos</string>
+    <string name="coolwalk_default_map_title">App de mapas por defecto</string>
+    <string name="coolwalk_default_music_title">App de música / radio por defecto</string>
+    <string name="coolwalk_default_auto">Automática</string>
+    <string name="coolwalk_media_listener_title">Lectura de reproducción multimedia</string>
+    <string name="coolwalk_media_listener_on">Activo · Leyendo MediaSession</string>
+    <string name="coolwalk_media_listener_off">Sin permiso · Pulsa para activar en Ajustes</string>
+    <string name="coolwalk_overlay_status_on">Permiso de superposición concedido</string>
+    <string name="coolwalk_overlay_status_off">Requiere permiso «Mostrar sobre otras apps»</string>
+    <string name="coolwalk_favorites_dialog_title">Editar destinos frecuentes</string>
+    <string name="coolwalk_fav_label">Nombre</string>
+    <string name="coolwalk_fav_query">Dirección o búsqueda</string>
+    <string name="coolwalk_save">Guardar</string>
+    <string name="coolwalk_cancel">Cancelar</string>
+    <string name="coolwalk_page_indicator">Página %1$d de %2$d</string>
+    <string name="coolwalk_overlay_notif_channel">Barra flotante MI🤖AT</string>
+    <string name="coolwalk_overlay_notif_title">MI🤖AT activo</string>
+    <string name="coolwalk_overlay_notif_text">Barra inferior flotante visible sobre otras apps</string>
 </resources>
