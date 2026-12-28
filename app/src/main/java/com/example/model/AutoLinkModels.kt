@@ -222,7 +222,9 @@ data class AutoLinkUiState(
     val coolwalkViewMode: CoolwalkViewMode = CoolwalkViewMode.DASHBOARD,
     val activeMedia: ActiveMediaState = ActiveMediaState(),
     val isNotificationListenerGranted: Boolean = false,
+    val isMediaAccessHintDismissed: Boolean = false,
     val isOverlayPermissionGranted: Boolean = false,
     val showFavoriteEditorDialog: Boolean = false,
     val showDefaultAppPickerFor: String? = null, // "map" | "music" | null
+    val linkedMediaPackage: String = "",
 )

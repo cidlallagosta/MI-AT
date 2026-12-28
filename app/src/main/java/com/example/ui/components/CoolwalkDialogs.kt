@@ -1,8 +1,11 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,34 +17,83 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.model.FavoriteDestination
 import com.example.model.InstalledAppInfo
 import com.example.ui.theme.ActiveEmerald
 import com.example.ui.theme.ElectricBlue
+
+private val KNOWN_MEDIA_PACKAGES = listOf(
+    "com.audible.application",
+    "com.miradio.v2",
+    "com.aistudio.miradio.v2",
+    "com.spotify.music",
+    "com.google.android.apps.youtube.music",
+    "com.syu.radio",
+    "com.xyauto.radio",
+    "com.tw.radio",
+    "com.android.fmradio",
+    "deezer.android.app",
+    "com.apple.android.music",
+    "com.amazon.mp3",
+    "com.soundcloud.android",
+    "tunein.player",
+    "org.videolan.vlc",
+)
+
+private fun isKnownMediaApp(app: InstalledAppInfo): Boolean {
+    if (KNOWN_MEDIA_PACKAGES.contains(app.packageName)) return true
+    val lowerLabel = app.label.lowercase()
+    val lowerPkg = app.packageName.lowercase()
+    return lowerLabel.contains("audible") ||
+        lowerLabel.contains("radio") ||
+        lowerLabel.contains("spotify") ||
+        lowerLabel.contains("youtube music") ||
+        lowerLabel.contains("music") ||
+        lowerLabel.contains("música") ||
+        lowerLabel.contains("musica") ||
+        lowerLabel.contains("podcast") ||
+        lowerPkg.contains("audible") ||
+        lowerPkg.contains("radio") ||
+        lowerPkg.contains("spotify") ||
+        lowerPkg.contains("music")
+}
 
 @Composable
 fun FavoriteDestinationsEditorDialog(
@@ -131,7 +183,44 @@ fun DefaultAppPickerDialog(
     selectedPackage: String,
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit,
+    prioritizeMediaApps: Boolean = false,
+    showAutoOption: Boolean = true,
+    loadAppIcon: (suspend (String) -> ImageBitmap?)? = null,
 ) {
+    var query by remember { mutableStateOf("") }
+
+    val sortedAndFilteredApps = remember(installedApps, query, prioritizeMediaApps) {
+        val trimmed = query.trim().lowercase()
+        val filtered = if (trimmed.isEmpty()) {
+            installedApps
+        } else {
+            installedApps.filter {
+                it.label.lowercase().contains(trimmed) || it.packageName.lowercase().contains(trimmed)
+            }
+        }
+        if (prioritizeMediaApps) {
+            filtered.sortedWith(
+                compareBy<InstalledAppInfo>(
+                    {
+                        val exactIdx = KNOWN_MEDIA_PACKAGES.indexOf(it.packageName)
+                        when {
+                            exactIdx >= 0 -> 0
+                            isKnownMediaApp(it) -> 1
+                            else -> 2
+                        }
+                    },
+                    {
+                        val exactIdx = KNOWN_MEDIA_PACKAGES.indexOf(it.packageName)
+                        if (exactIdx >= 0) exactIdx else Int.MAX_VALUE
+                    },
+                    { it.label.lowercase() },
+                )
+            )
+        } else {
+            filtered
+        }
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
@@ -141,29 +230,72 @@ fun DefaultAppPickerDialog(
             )
         },
         text = {
-            LazyColumn(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(max = 320.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                item {
-                    DefaultAppOptionRow(
-                        label = stringResource(R.string.coolwalk_default_auto),
-                        sublabel = "Detecta la app compatible instalada",
-                        selected = selectedPackage.isBlank(),
-                        isAuto = true,
-                        onClick = { onSelect("") },
-                    )
-                }
-                items(installedApps, key = { it.packageName }) { app ->
-                    DefaultAppOptionRow(
-                        label = app.label,
-                        sublabel = app.packageName,
-                        selected = selectedPackage == app.packageName,
-                        isAuto = false,
-                        onClick = { onSelect(app.packageName) },
-                    )
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    singleLine = true,
+                    placeholder = { Text(stringResource(R.string.coolwalk_media_picker_search)) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Rounded.Search,
+                            contentDescription = null,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    },
+                    trailingIcon = {
+                        if (query.isNotEmpty()) {
+                            IconButton(onClick = { query = "" }) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = "Limpiar",
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
+                        }
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("app_picker_search_input"),
+                )
+
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 310.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    if (showAutoOption && query.isBlank()) {
+                        item {
+                            DefaultAppOptionRow(
+                                label = stringResource(R.string.coolwalk_default_auto),
+                                sublabel = "Detecta la app compatible instalada",
+                                packageName = "",
+                                selected = selectedPackage.isBlank(),
+                                isAuto = true,
+                                badgeLabel = null,
+                                loadAppIcon = null,
+                                onClick = { onSelect("") },
+                            )
+                        }
+                    }
+                    items(sortedAndFilteredApps, key = { it.packageName }) { app ->
+                        val isMedia = prioritizeMediaApps && isKnownMediaApp(app)
+                        DefaultAppOptionRow(
+                            label = app.label,
+                            sublabel = app.packageName,
+                            packageName = app.packageName,
+                            selected = selectedPackage == app.packageName,
+                            isAuto = false,
+                            badgeLabel = if (isMedia) stringResource(R.string.coolwalk_media_picker_recommended) else null,
+                            loadAppIcon = loadAppIcon,
+                            onClick = { onSelect(app.packageName) },
+                        )
+                    }
                 }
             }
         },
@@ -179,10 +311,20 @@ fun DefaultAppPickerDialog(
 private fun DefaultAppOptionRow(
     label: String,
     sublabel: String,
+    packageName: String,
     selected: Boolean,
     isAuto: Boolean,
+    badgeLabel: String?,
+    loadAppIcon: (suspend (String) -> ImageBitmap?)?,
     onClick: () -> Unit,
 ) {
+    var appIcon by remember(packageName) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(packageName, loadAppIcon) {
+        if (loadAppIcon != null && packageName.isNotBlank()) {
+            appIcon = loadAppIcon(packageName)
+        }
+    }
+
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = if (selected) ElectricBlue.copy(alpha = 0.16f) else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
@@ -192,12 +334,13 @@ private fun DefaultAppOptionRow(
         ),
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .clickable(onClick = onClick)
+            .testTag("app_picker_row_${packageName.ifBlank { "auto" }}"),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
@@ -206,29 +349,89 @@ private fun DefaultAppOptionRow(
                 modifier = Modifier.weight(1f),
             ) {
                 if (isAuto) {
-                    Icon(
-                        imageVector = Icons.Rounded.AutoAwesome,
-                        contentDescription = null,
-                        tint = ElectricBlue,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(ElectricBlue.copy(alpha = 0.16f)),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = null,
+                            tint = ElectricBlue,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                } else {
+                    val loaded = appIcon
+                    if (loaded != null) {
+                        Image(
+                            bitmap = loaded,
+                            contentDescription = label,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(10.dp)),
+                        )
+                    } else {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Apps,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
                 }
-                Column {
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (badgeLabel != null) {
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = ElectricBlue.copy(alpha = 0.18f),
+                            ) {
+                                Text(
+                                    text = badgeLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = ElectricBlue,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                )
+                            }
+                        }
+                    }
                     Text(
                         text = sublabel,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
             if (selected) {
+                Spacer(modifier = Modifier.width(8.dp))
                 Icon(
                     imageVector = Icons.Rounded.CheckCircle,
                     contentDescription = "Seleccionada",

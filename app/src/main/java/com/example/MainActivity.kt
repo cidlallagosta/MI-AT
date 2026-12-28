@@ -197,12 +197,16 @@ private fun AutoLink5App(
         }
     }
 
-    val defaultMusicLabel = remember(state.settings.defaultMusicPackage, state.installedApps) {
-        val pkg = state.settings.defaultMusicPackage
+    val defaultMusicLabel = remember(state.linkedMediaPackage, state.installedApps, context) {
+        val pkg = state.linkedMediaPackage
         if (pkg.isBlank()) {
             "Música / Radio"
         } else {
-            state.installedApps.firstOrNull { it.packageName == pkg }?.label ?: pkg
+            state.installedApps.firstOrNull { it.packageName == pkg }?.label
+                ?: runCatching {
+                    val pm = context.packageManager
+                    pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+                }.getOrDefault(pkg)
         }
     }
 
@@ -216,17 +220,32 @@ private fun AutoLink5App(
         }
     }
 
-    val launchDefaultMusic: () -> Unit = {
-        val mediaPkg = state.activeMedia.packageName
-        val targetPkg = if (!mediaPkg.isNullOrBlank()) mediaPkg else state.settings.defaultMusicPackage
-        if (targetPkg.isNotBlank()) {
-            if (AppIntents.openInstalledApp(context, targetPkg)) {
-                viewModel.recordRecentAppLaunch(targetPkg)
-            } else if (!AppIntents.openMusicApp(context, state.settings.defaultMusicPackage)) {
-                viewModel.showSnackbar("No se encontró app de Música o Radio")
+    val launchLinkedMediaDirect: () -> Unit = {
+        val savedPkg = state.linkedMediaPackage
+        if (savedPkg.isBlank()) {
+            viewModel.openDefaultAppPicker("music")
+        } else {
+            val launchIntent = context.packageManager.getLaunchIntentForPackage(savedPkg)
+            if (launchIntent != null) {
+                runCatching {
+                    launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    context.startActivity(launchIntent)
+                    viewModel.recordRecentAppLaunch(savedPkg)
+                }.onFailure {
+                    viewModel.showSnackbar("No se pudo abrir $defaultMusicLabel")
+                }
+            } else {
+                viewModel.showSnackbar("No se encontró $defaultMusicLabel instalada")
+                viewModel.openDefaultAppPicker("music")
             }
+        }
+    }
+
+    val launchDefaultMusic: () -> Unit = {
+        if (state.linkedMediaPackage.isNotBlank()) {
+            launchLinkedMediaDirect()
         } else if (!AppIntents.openMusicApp(context, state.settings.defaultMusicPackage)) {
-            viewModel.showSnackbar("No se encontró app de Música o Radio")
+            viewModel.openDefaultAppPicker("music")
         }
     }
 
@@ -284,18 +303,21 @@ private fun AutoLink5App(
                                             CoolwalkViewMode.DASHBOARD -> CoolwalkDashboardScreen(
                                                 state = state,
                                                 defaultMapLabel = defaultMapLabel,
-                                                defaultMusicLabel = defaultMusicLabel,
+                                                linkedMediaLabel = defaultMusicLabel,
+                                                loadAppIcon = viewModel::loadAppIcon,
                                                 onSearchDestination = launchNavigationWithQuery,
                                                 onOpenDefaultMaps = { launchNavigationWithQuery("") },
                                                 onVoiceSearch = launchVoiceAssistant,
                                                 onEditFavorites = { viewModel.openFavoriteEditor(true) },
-                                                onOpenMediaApp = launchDefaultMusic,
+                                                onOpenMediaApp = launchLinkedMediaDirect,
+                                                onOpenMediaPicker = { viewModel.openDefaultAppPicker("music") },
                                                 onMediaPrev = viewModel::mediaPrevious,
                                                 onMediaPlayPause = viewModel::mediaPlayPause,
                                                 onMediaNext = viewModel::mediaNext,
                                                 onGrantMediaAccess = {
                                                     AppIntents.openNotificationListenerSettings(context)
                                                 },
+                                                onDismissMediaHint = viewModel::dismissMediaAccessHint,
                                             )
 
                                             CoolwalkViewMode.APP_DRAWER -> CoolwalkAppDrawerScreen(
@@ -573,13 +595,16 @@ private fun AutoLink5App(
                     title = "App de mapas por defecto",
                     installedApps = state.installedApps,
                     selectedPackage = state.settings.defaultMapPackage,
+                    loadAppIcon = viewModel::loadAppIcon,
                     onSelect = viewModel::setDefaultMapPackage,
                     onDismiss = { viewModel.openDefaultAppPicker(null) },
                 )
                 "music" -> DefaultAppPickerDialog(
-                    title = "App de música / radio por defecto",
+                    title = "Vincular app multimedia",
                     installedApps = state.installedApps,
-                    selectedPackage = state.settings.defaultMusicPackage,
+                    selectedPackage = state.linkedMediaPackage,
+                    prioritizeMediaApps = true,
+                    loadAppIcon = viewModel::loadAppIcon,
                     onSelect = viewModel::setDefaultMusicPackage,
                     onDismiss = { viewModel.openDefaultAppPicker(null) },
                 )

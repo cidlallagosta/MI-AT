@@ -31,6 +31,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.Mic
@@ -43,14 +44,15 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.Work
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,6 +65,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
@@ -109,16 +112,19 @@ import com.example.ui.theme.MirrorAmber
 fun CoolwalkDashboardScreen(
     state: AutoLinkUiState,
     defaultMapLabel: String,
-    defaultMusicLabel: String,
+    linkedMediaLabel: String,
+    loadAppIcon: suspend (String) -> ImageBitmap?,
     onSearchDestination: (String) -> Unit,
     onOpenDefaultMaps: () -> Unit,
     onVoiceSearch: () -> Unit,
     onEditFavorites: () -> Unit,
     onOpenMediaApp: () -> Unit,
+    onOpenMediaPicker: () -> Unit,
     onMediaPrev: () -> Unit,
     onMediaPlayPause: () -> Unit,
     onMediaNext: () -> Unit,
     onGrantMediaAccess: () -> Unit,
+    onDismissMediaHint: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val isDark = MaterialTheme.colorScheme.background.let {
@@ -168,15 +174,19 @@ fun CoolwalkDashboardScreen(
 
                 CoolwalkMediaPlayerCard(
                     media = state.activeMedia,
-                    hasMediaPermission = state.isNotificationListenerGranted,
+                    linkedPackage = state.linkedMediaPackage,
+                    linkedAppLabel = linkedMediaLabel,
+                    loadAppIcon = loadAppIcon,
+                    showMediaPermissionHint = !state.isNotificationListenerGranted && !state.isMediaAccessHintDismissed,
                     fallbackPlaying = state.isPlayingIndicator,
-                    defaultMusicLabel = defaultMusicLabel,
                     isDark = isDark,
                     onOpenMediaApp = onOpenMediaApp,
+                    onOpenMediaPicker = onOpenMediaPicker,
                     onPrev = onMediaPrev,
                     onPlayPause = onMediaPlayPause,
                     onNext = onMediaNext,
                     onGrantAccess = onGrantMediaAccess,
+                    onDismissHint = onDismissMediaHint,
                     modifier = Modifier
                         .weight(0.54f)
                         .fillMaxWidth(),
@@ -603,29 +613,49 @@ private fun FavoriteDestinationChip(
 @Composable
 private fun CoolwalkMediaPlayerCard(
     media: ActiveMediaState,
-    hasMediaPermission: Boolean,
+    linkedPackage: String,
+    linkedAppLabel: String,
+    loadAppIcon: suspend (String) -> ImageBitmap?,
+    showMediaPermissionHint: Boolean,
     fallbackPlaying: Boolean,
-    defaultMusicLabel: String,
     isDark: Boolean,
     onOpenMediaApp: () -> Unit,
+    onOpenMediaPicker: () -> Unit,
     onPrev: () -> Unit,
     onPlayPause: () -> Unit,
     onNext: () -> Unit,
     onGrantAccess: () -> Unit,
+    onDismissHint: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var linkedAppIcon by remember(linkedPackage) { mutableStateOf<ImageBitmap?>(null) }
+    LaunchedEffect(linkedPackage, loadAppIcon) {
+        linkedAppIcon = if (linkedPackage.isNotBlank()) loadAppIcon(linkedPackage) else null
+    }
+
+    val hasLinkedApp = linkedPackage.isNotBlank()
+    val useActiveSession = media.hasActiveSession &&
+        media.title.isNotBlank() &&
+        (media.isPlaying || linkedPackage.isBlank() || media.packageName == linkedPackage)
+
     val isPlaying = if (media.hasActiveSession) media.isPlaying else fallbackPlaying
+
     val displayTitle = when {
-        media.hasActiveSession && media.title.isNotBlank() -> media.title
-        else -> stringResource(R.string.coolwalk_media_idle)
+        useActiveSession -> media.title
+        hasLinkedApp -> linkedAppLabel.ifBlank { linkedPackage }
+        else -> stringResource(R.string.coolwalk_media_link_title)
     }
+
     val displaySubtitle = when {
-        media.hasActiveSession && media.artist.isNotBlank() && media.appLabel.isNotBlank() && media.artist != media.appLabel ->
+        useActiveSession && media.artist.isNotBlank() && media.appLabel.isNotBlank() && media.artist != media.appLabel ->
             "${media.artist} · ${media.appLabel}"
-        media.hasActiveSession && media.artist.isNotBlank() -> media.artist
-        media.hasActiveSession && media.appLabel.isNotBlank() -> media.appLabel
-        else -> stringResource(R.string.coolwalk_media_tap_open, defaultMusicLabel)
+        useActiveSession && media.artist.isNotBlank() -> media.artist
+        useActiveSession && media.appLabel.isNotBlank() -> media.appLabel
+        hasLinkedApp -> stringResource(R.string.coolwalk_media_tap_open_or_play)
+        else -> stringResource(R.string.coolwalk_media_link_subtitle)
     }
+
+    val cardClickAction = if (hasLinkedApp) onOpenMediaApp else onOpenMediaPicker
 
     Surface(
         shape = RoundedCornerShape(20.dp),
@@ -634,173 +664,214 @@ private fun CoolwalkMediaPlayerCard(
         shadowElevation = 4.dp,
         modifier = modifier
             .clip(RoundedCornerShape(20.dp))
-            .clickable(onClick = onOpenMediaApp)
+            .clickable(onClick = cardClickAction)
             .testTag("coolwalk_media_card"),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-        ) {
-            // Top: Art + track metadata / app badge
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.SpaceBetween,
             ) {
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color(0xFF101318),
-                    modifier = Modifier.size(64.dp),
+                // Top: Real app icon / album art + track metadata (leaves space on right for picker button)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(end = 38.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    val art = media.albumArt
-                    if (art != null) {
-                        Image(
-                            bitmap = art,
-                            contentDescription = displayTitle,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxSize(),
-                        )
-                    } else {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(
-                                    Brush.linearGradient(
-                                        colors = listOf(
-                                            ElectricBlue,
-                                            Color(0xFF5B3CE8),
-                                        )
-                                    )
-                                ),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.MusicNote,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(30.dp),
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color(0xFF101318),
+                        modifier = Modifier.size(60.dp),
+                    ) {
+                        val art = if (useActiveSession) media.albumArt else null
+                        val iconToDisplay = art ?: linkedAppIcon
+                        if (iconToDisplay != null) {
+                            Image(
+                                bitmap = iconToDisplay,
+                                contentDescription = displayTitle,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize(),
                             )
+                        } else {
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .background(
+                                        Brush.linearGradient(
+                                            colors = listOf(
+                                                ElectricBlue,
+                                                Color(0xFF5B3CE8),
+                                            )
+                                        )
+                                    ),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.MusicNote,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(28.dp),
+                                )
+                            }
                         }
                     }
-                }
 
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                ) {
-                    Text(
-                        text = displayTitle,
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold,
-                        ),
-                        color = if (isDark) Color.White else MaterialTheme.colorScheme.onSurface,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = displaySubtitle,
-                        style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
-                        color = if (isDark) Color.White.copy(alpha = 0.72f) else MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-
-            if (!hasMediaPermission) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = CoolwalkAccentBlue.copy(alpha = 0.12f),
-                    border = BorderStroke(1.dp, CoolwalkAccentBlue.copy(alpha = 0.35f)),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.NotificationsActive,
-                            contentDescription = null,
-                            tint = CoolwalkAccentBlue,
-                            modifier = Modifier.size(16.dp),
-                        )
                         Text(
-                            text = stringResource(R.string.coolwalk_media_permission_hint),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (isDark) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurface,
+                            text = displayTitle,
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.Bold,
+                            ),
+                            color = if (isDark) Color.White else MaterialTheme.colorScheme.onSurface,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
                         )
-                        TextButton(
-                            onClick = onGrantAccess,
-                            modifier = Modifier.testTag("coolwalk_grant_media_access_button"),
+                        Text(
+                            text = displaySubtitle,
+                            style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp),
+                            color = if (isDark) Color.White.copy(alpha = 0.72f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+
+                // Compact & dismissible notification access pill
+                if (showMediaPermissionHint) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = CoolwalkAccentBlue.copy(alpha = 0.12f),
+                        border = BorderStroke(1.dp, CoolwalkAccentBlue.copy(alpha = 0.30f)),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 8.dp, end = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            Text(
-                                text = stringResource(R.string.coolwalk_media_grant),
-                                color = CoolwalkAccentBlue,
-                                fontWeight = FontWeight.Bold,
+                            Icon(
+                                imageVector = Icons.Outlined.NotificationsActive,
+                                contentDescription = null,
+                                tint = CoolwalkAccentBlue,
+                                modifier = Modifier.size(15.dp),
                             )
+                            Text(
+                                text = stringResource(R.string.coolwalk_media_permission_compact),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (isDark) Color.White.copy(alpha = 0.85f) else MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Surface(
+                                onClick = onGrantAccess,
+                                shape = RoundedCornerShape(8.dp),
+                                color = CoolwalkAccentBlue.copy(alpha = 0.22f),
+                                modifier = Modifier.testTag("coolwalk_grant_media_access_button"),
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.coolwalk_media_grant),
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                                    color = CoolwalkAccentBlue,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                )
+                            }
+                            IconButton(
+                                onClick = onDismissHint,
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .testTag("coolwalk_dismiss_media_hint_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Close,
+                                    contentDescription = stringResource(R.string.coolwalk_media_dismiss_hint),
+                                    tint = if (isDark) Color.White.copy(alpha = 0.65f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
                         }
                     }
                 }
-            }
 
-            // Bottom: Big driving-safe transport controls (Prev / Play-Pause / Next)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(
-                    onClick = onPrev,
-                    modifier = Modifier
-                        .size(52.dp)
-                        .testTag("media_prev_button"),
+                // Bottom: Big driving-safe transport controls (Prev / Play-Pause / Next)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.SkipPrevious,
-                        contentDescription = "Pista anterior",
-                        tint = if (isDark) Color.White else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(34.dp),
-                    )
-                }
-
-                Surface(
-                    onClick = onPlayPause,
-                    shape = CircleShape,
-                    color = if (isDark) Color.White else ElectricBlue,
-                    modifier = Modifier
-                        .size(58.dp)
-                        .testTag("media_play_pause_button"),
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    IconButton(
+                        onClick = onPrev,
+                        modifier = Modifier
+                            .size(52.dp)
+                            .testTag("media_prev_button"),
+                    ) {
                         Icon(
-                            imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = if (isPlaying) "Pausar" else "Reproducir",
-                            tint = if (isDark) Color(0xFF0E1218) else Color.White,
+                            imageVector = Icons.Rounded.SkipPrevious,
+                            contentDescription = "Pista anterior",
+                            tint = if (isDark) Color.White else MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(34.dp),
+                        )
+                    }
+
+                    Surface(
+                        onClick = onPlayPause,
+                        shape = CircleShape,
+                        color = if (isDark) Color.White else ElectricBlue,
+                        modifier = Modifier
+                            .size(58.dp)
+                            .testTag("media_play_pause_button"),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                contentDescription = if (isPlaying) "Pausar" else "Reproducir",
+                                tint = if (isDark) Color(0xFF0E1218) else Color.White,
+                                modifier = Modifier.size(34.dp),
+                            )
+                        }
+                    }
+
+                    IconButton(
+                        onClick = onNext,
+                        modifier = Modifier
+                            .size(52.dp)
+                            .testTag("media_next_button"),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.SkipNext,
+                            contentDescription = "Siguiente pista",
+                            tint = if (isDark) Color.White else MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(34.dp),
                         )
                     }
                 }
+            }
 
-                IconButton(
-                    onClick = onNext,
-                    modifier = Modifier
-                        .size(52.dp)
-                        .testTag("media_next_button"),
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.SkipNext,
-                        contentDescription = "Siguiente pista",
-                        tint = if (isDark) Color.White else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(34.dp),
-                    )
-                }
+            // Discrete top-right button to link or switch the media app (Audible / Mi RADIO / Spotify / etc.)
+            IconButton(
+                onClick = onOpenMediaPicker,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(4.dp)
+                    .size(48.dp)
+                    .testTag("coolwalk_media_picker_button"),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.SwapHoriz,
+                    contentDescription = stringResource(R.string.coolwalk_media_change_app),
+                    tint = if (isDark) Color.White.copy(alpha = 0.72f) else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp),
+                )
             }
         }
     }

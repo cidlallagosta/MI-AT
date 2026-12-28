@@ -30,6 +30,15 @@ class ActiveMediaMonitor(
 
     private var isStarted = false
     private var activeController: MediaController? = null
+    private var preferredPackage: String = ""
+
+    fun setPreferredPackage(packageName: String) {
+        if (preferredPackage == packageName) return
+        preferredPackage = packageName
+        if (isStarted) {
+            refresh()
+        }
+    }
 
     private val sessionsChangedListener =
         MediaSessionManager.OnActiveSessionsChangedListener { controllers ->
@@ -137,7 +146,13 @@ class ActiveMediaMonitor(
     private fun bindBestController(controllers: List<MediaController>) {
         val chosen = controllers.firstOrNull { ctrl ->
             val st = ctrl.playbackState?.state
+            (st == PlaybackState.STATE_PLAYING || st == PlaybackState.STATE_BUFFERING) &&
+                preferredPackage.isNotBlank() && ctrl.packageName == preferredPackage
+        } ?: controllers.firstOrNull { ctrl ->
+            val st = ctrl.playbackState?.state
             st == PlaybackState.STATE_PLAYING || st == PlaybackState.STATE_BUFFERING
+        } ?: controllers.firstOrNull { ctrl ->
+            preferredPackage.isNotBlank() && ctrl.packageName == preferredPackage
         } ?: controllers.firstOrNull { ctrl ->
             ctrl.metadata != null
         } ?: controllers.firstOrNull()

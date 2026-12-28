@@ -38,6 +38,7 @@
         <package android:name="com.waze" />
         <package android:name="com.spotify.music" />
         <package android:name="com.audible.application" />
+        <package android:name="com.google.android.apps.youtube.music" />
         <package android:name="com.carlauncher.v2" />
         <package android:name="com.xyauto.launcher" />
         <package android:name="com.syu.launcher" />

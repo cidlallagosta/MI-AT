@@ -89,10 +89,20 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
         private const val OTA_PREFS_NAME = "miat_ota_prefs"
         private const val KEY_AUTO_CHECK_UPDATES = "auto_check_updates"
         private const val AUTO_UPDATE_CHECK_COOLDOWN_MS = 3 * 60_000L
+
+        private const val MEDIA_PREFS_NAME = "miat_media_prefs"
+        private const val KEY_LINKED_MEDIA_PACKAGE = "linked_media_package"
+        private const val KEY_MEDIA_HINT_DISMISSED = "media_access_hint_dismissed"
+        const val AUDIBLE_PACKAGE = "com.audible.application"
     }
 
     private val otaPrefs = application.applicationContext.getSharedPreferences(
         OTA_PREFS_NAME,
+        Context.MODE_PRIVATE,
+    )
+
+    private val mediaPrefs = application.applicationContext.getSharedPreferences(
+        MEDIA_PREFS_NAME,
         Context.MODE_PRIVATE,
     )
 
@@ -111,6 +121,9 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
         val autoCheckEnabled = otaPrefs.getBoolean(KEY_AUTO_CHECK_UPDATES, true)
         val notifGranted = activeMediaMonitor.isPermissionGranted()
         val overlayGranted = Settings.canDrawOverlays(appCtx)
+        val initialLinkedMedia = resolveInitialLinkedMediaPackage(appCtx)
+        val hintDismissed = mediaPrefs.getBoolean(KEY_MEDIA_HINT_DISMISSED, false)
+        activeMediaMonitor.setPreferredPackage(initialLinkedMedia)
 
         _uiState.update { state ->
             state.copy(
@@ -123,7 +136,9 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
                 isOnline = onlineNow,
                 autoCheckUpdatesEnabled = autoCheckEnabled,
                 isNotificationListenerGranted = notifGranted,
+                isMediaAccessHintDismissed = hintDismissed,
                 isOverlayPermissionGranted = overlayGranted,
+                linkedMediaPackage = initialLinkedMedia,
             )
         }
 
@@ -167,7 +182,13 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
         // Observe persisted settings and audit log updates reactively
         viewModelScope.launch {
             repository.settingsFlow.collect { settings ->
-                _uiState.update { it.copy(settings = settings) }
+                _uiState.update { state ->
+                    val effectiveMedia = state.linkedMediaPackage.ifBlank { settings.defaultMusicPackage }
+                    state.copy(
+                        settings = settings,
+                        linkedMediaPackage = effectiveMedia,
+                    )
+                }
                 FloatingDockService.sync(
                     context = appCtx,
                     enabled = settings.floatingDockEnabled,
@@ -258,11 +279,18 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
         val onlineNow = accSleepMonitor.isCurrentlyOnline()
         val notifGranted = activeMediaMonitor.isPermissionGranted()
         val overlayGranted = Settings.canDrawOverlays(appCtx)
+        val refreshedLinked = if (_uiState.value.linkedMediaPackage.isBlank()) {
+            resolveInitialLinkedMediaPackage(appCtx)
+        } else {
+            _uiState.value.linkedMediaPackage
+        }
+        activeMediaMonitor.setPreferredPackage(refreshedLinked)
         _uiState.update {
             it.copy(
                 isOnline = onlineNow,
                 isNotificationListenerGranted = notifGranted,
                 isOverlayPermissionGranted = overlayGranted,
+                linkedMediaPackage = refreshedLinked,
             )
         }
         activeMediaMonitor.refresh()
@@ -645,8 +673,36 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun setDefaultMusicPackage(pkg: String) {
-        viewModelScope.launch { repository.updateDefaultMusicPackage(pkg) }
-        _uiState.update { it.copy(showDefaultAppPickerFor = null) }
+        val cleaned = pkg.trim()
+        mediaPrefs.edit().putString(KEY_LINKED_MEDIA_PACKAGE, cleaned).apply()
+        activeMediaMonitor.setPreferredPackage(cleaned)
+        viewModelScope.launch { repository.updateDefaultMusicPackage(cleaned) }
+        _uiState.update {
+            it.copy(
+                linkedMediaPackage = cleaned,
+                showDefaultAppPickerFor = null,
+            )
+        }
+    }
+
+    fun dismissMediaAccessHint() {
+        mediaPrefs.edit().putBoolean(KEY_MEDIA_HINT_DISMISSED, true).apply()
+        _uiState.update { it.copy(isMediaAccessHintDismissed = true) }
+    }
+
+    private fun resolveInitialLinkedMediaPackage(context: Context): String {
+        val hasSavedKey = mediaPrefs.contains(KEY_LINKED_MEDIA_PACKAGE)
+        val saved = mediaPrefs.getString(KEY_LINKED_MEDIA_PACKAGE, "").orEmpty().trim()
+        if (hasSavedKey) return saved
+        val audibleInstalled = runCatching {
+            context.packageManager.getLaunchIntentForPackage(AUDIBLE_PACKAGE) != null
+        }.getOrDefault(false)
+        return if (audibleInstalled) {
+            mediaPrefs.edit().putString(KEY_LINKED_MEDIA_PACKAGE, AUDIBLE_PACKAGE).apply()
+            AUDIBLE_PACKAGE
+        } else {
+            ""
+        }
     }
 
     fun setFloatingDockEnabled(enabled: Boolean): Boolean {
@@ -688,25 +744,34 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun mediaPlayPause() {
+        val targetPkg = _uiState.value.linkedMediaPackage.ifBlank {
+            _uiState.value.activeMedia.packageName.orEmpty()
+        }.ifBlank { null }
         val handled = activeMediaMonitor.togglePlayPause()
         if (!handled) {
-            hardwareMonitor.dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+            hardwareMonitor.dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, targetPkg)
         }
         _uiState.update { it.copy(isPlayingIndicator = !it.isPlayingIndicator) }
     }
 
     fun mediaNext() {
+        val targetPkg = _uiState.value.linkedMediaPackage.ifBlank {
+            _uiState.value.activeMedia.packageName.orEmpty()
+        }.ifBlank { null }
         val handled = activeMediaMonitor.skipNext()
         if (!handled) {
-            hardwareMonitor.dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
+            hardwareMonitor.dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT, targetPkg)
         }
         _uiState.update { it.copy(isPlayingIndicator = true) }
     }
 
     fun mediaPrevious() {
+        val targetPkg = _uiState.value.linkedMediaPackage.ifBlank {
+            _uiState.value.activeMedia.packageName.orEmpty()
+        }.ifBlank { null }
         val handled = activeMediaMonitor.skipPrevious()
         if (!handled) {
-            hardwareMonitor.dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+            hardwareMonitor.dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS, targetPkg)
         }
         _uiState.update { it.copy(isPlayingIndicator = true) }
     }

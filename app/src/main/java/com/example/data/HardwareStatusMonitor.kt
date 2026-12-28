@@ -266,11 +266,35 @@ class HardwareStatusMonitor(
         am.setStreamVolume(AudioManager.STREAM_MUSIC, volume.coerceIn(0, max), 0)
     }
 
-    fun dispatchMediaKey(keyCode: Int) {
-        val am = audioManager ?: return
+    fun dispatchMediaKey(keyCode: Int, targetPackage: String? = null) {
+        val am = audioManager
         val eventTime = SystemClock.uptimeMillis()
-        am.dispatchMediaKeyEvent(KeyEvent(eventTime, eventTime, KeyEvent.ACTION_DOWN, keyCode, 0))
-        am.dispatchMediaKeyEvent(KeyEvent(eventTime, eventTime, KeyEvent.ACTION_UP, keyCode, 0))
+        val downEvent = KeyEvent(eventTime, eventTime, KeyEvent.ACTION_DOWN, keyCode, 0)
+        val upEvent = KeyEvent(eventTime, eventTime, KeyEvent.ACTION_UP, keyCode, 0)
+
+        // 1. Standard system-wide media key dispatch (reaches active MediaSession owner)
+        if (am != null) {
+            runCatching {
+                am.dispatchMediaKeyEvent(downEvent)
+                am.dispatchMediaKeyEvent(upEvent)
+            }
+        }
+
+        // 2. Targeted broadcast directly to the linked app when no NotificationListener session handled it
+        if (!targetPackage.isNullOrBlank()) {
+            runCatching {
+                val downIntent = Intent(Intent.ACTION_MEDIA_BUTTON).apply {
+                    setPackage(targetPackage)
+                    putExtra(Intent.EXTRA_KEY_EVENT, downEvent)
+                }
+                context.sendBroadcast(downIntent)
+                val upIntent = Intent(Intent.ACTION_MEDIA_BUTTON).apply {
+                    setPackage(targetPackage)
+                    putExtra(Intent.EXTRA_KEY_EVENT, upEvent)
+                }
+                context.sendBroadcast(upIntent)
+            }
+        }
     }
 
     @SuppressLint("MissingPermission")
