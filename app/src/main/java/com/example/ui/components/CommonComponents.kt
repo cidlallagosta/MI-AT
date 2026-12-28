@@ -21,9 +21,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.Cast
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Mic
@@ -34,7 +36,11 @@ import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Usb
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -50,13 +56,16 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.example.R
 import com.example.autofix.ReleaseInfo
+import com.example.autofix.UpdateUiState
 import com.example.model.BtDeviceItem
 import com.example.model.LinkMode
 import com.example.ui.theme.ActiveEmerald
@@ -583,53 +592,177 @@ private fun EcosystemShortcutChip(
 }
 
 @Composable
-fun UpdateAvailableBanner(
-    release: ReleaseInfo,
-    onOpenUpdate: () -> Unit,
+fun FloatingUpdateBanner(
+    updateState: UpdateUiState,
+    onDownloadAndInstall: (ReleaseInfo) -> Unit,
+    onInstallApk: (String) -> Unit,
+    onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val accentColor = when (updateState) {
+        is UpdateUiState.ReadyToInstall -> ActiveEmerald
+        else -> ElectricBlue
+    }
+    val clickableRelease = (updateState as? UpdateUiState.UpdateAvailable)?.release
+
     Surface(
-        onClick = onOpenUpdate,
-        shape = RoundedCornerShape(16.dp),
-        color = ElectricBlue.copy(alpha = 0.18f),
-        border = BorderStroke(1.5.dp, ElectricBlue.copy(alpha = 0.75f)),
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.97f),
+        border = BorderStroke(2.dp, accentColor.copy(alpha = 0.88f)),
+        shadowElevation = 14.dp,
         modifier = modifier
             .fillMaxWidth()
-            .height(56.dp)
-            .testTag("startup_update_banner"),
+            .widthIn(max = 860.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .then(
+                if (clickableRelease != null) {
+                    Modifier.clickable { onDownloadAndInstall(clickableRelease) }
+                } else {
+                    Modifier
+                }
+            )
+            .testTag("floating_update_banner"),
     ) {
         Row(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 14.dp),
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            Surface(
+                shape = CircleShape,
+                color = accentColor.copy(alpha = 0.18f),
+                modifier = Modifier.size(48.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = when (updateState) {
+                            is UpdateUiState.Downloading -> Icons.Outlined.CloudDownload
+                            else -> Icons.Outlined.SystemUpdate
+                        },
+                        contentDescription = null,
+                        tint = accentColor,
+                        modifier = Modifier.size(26.dp),
+                    )
+                }
+            }
+
+            Column(
                 modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                when (updateState) {
+                    is UpdateUiState.UpdateAvailable -> {
+                        Text(
+                            text = stringResource(R.string.updates_banner_available, updateState.release.tagName),
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                                lineHeight = 22.sp,
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    is UpdateUiState.Downloading -> {
+                        Text(
+                            text = if (updateState.progressPercent > 0) {
+                                stringResource(
+                                    R.string.updates_banner_downloading,
+                                    updateState.release.tagName,
+                                    updateState.progressPercent,
+                                )
+                            } else {
+                                stringResource(
+                                    R.string.updates_banner_connecting,
+                                    updateState.release.tagName,
+                                )
+                            },
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (updateState.progressPercent > 0) {
+                            LinearProgressIndicator(
+                                progress = { updateState.progressPercent / 100f },
+                                color = ElectricBlue,
+                                trackColor = ElectricBlue.copy(alpha = 0.2f),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(8.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .testTag("update_banner_progress"),
+                            )
+                        } else {
+                            LinearProgressIndicator(
+                                color = ElectricBlue,
+                                trackColor = ElectricBlue.copy(alpha = 0.2f),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(8.dp)
+                                    .clip(RoundedCornerShape(50))
+                                    .testTag("update_banner_progress"),
+                            )
+                        }
+                    }
+                    is UpdateUiState.ReadyToInstall -> {
+                        Text(
+                            text = stringResource(R.string.updates_banner_ready, updateState.release.tagName),
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.Bold,
+                            ),
+                            color = ActiveEmerald,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    else -> Unit
+                }
+            }
+
+            if (updateState is UpdateUiState.ReadyToInstall) {
+                Button(
+                    onClick = { onInstallApk(updateState.filePath) },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ActiveEmerald,
+                        contentColor = Color(0xFF042216),
+                    ),
+                    modifier = Modifier
+                        .height(52.dp)
+                        .testTag("update_banner_install_button"),
+                ) {
+                    Text(
+                        text = stringResource(R.string.updates_banner_install_now),
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                        ),
+                    )
+                }
+            }
+
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .size(56.dp)
+                    .testTag("update_banner_dismiss_button"),
             ) {
                 Icon(
-                    imageVector = Icons.Outlined.SystemUpdate,
-                    contentDescription = null,
-                    tint = ElectricBlue,
-                    modifier = Modifier.size(22.dp),
-                )
-                Text(
-                    text = "Nueva versión APK disponible: ${release.tagName}",
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = stringResource(R.string.updates_banner_dismiss),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(26.dp),
                 )
             }
-            Text(
-                text = "Actualizar",
-                style = MaterialTheme.typography.labelLarge,
-                color = ElectricBlue,
-                fontWeight = FontWeight.Bold,
-            )
         }
     }
 }
+

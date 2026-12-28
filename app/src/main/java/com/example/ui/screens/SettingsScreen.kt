@@ -91,6 +91,7 @@ fun SettingsScreen(
     onToggleVoiceAnnouncements: (Boolean) -> Unit,
     onTestVoiceAudioFocus: () -> Unit,
     onClearAuditLog: () -> Unit,
+    onToggleAutoCheckUpdates: (Boolean) -> Unit,
     onCheckUpdates: () -> Unit,
     onDownloadUpdate: (ReleaseInfo) -> Unit,
     onInstallUpdate: (String) -> Unit,
@@ -244,6 +245,8 @@ fun SettingsScreen(
                 item {
                     AutoFixAndUpdatesCard(
                         state = state,
+                        autoCheckUpdatesEnabled = state.autoCheckUpdatesEnabled,
+                        onToggleAutoCheckUpdates = onToggleAutoCheckUpdates,
                         onCheckUpdates = onCheckUpdates,
                         onDownloadUpdate = onDownloadUpdate,
                         onInstallUpdate = onInstallUpdate,

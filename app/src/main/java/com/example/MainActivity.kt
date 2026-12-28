@@ -11,14 +11,20 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -28,15 +34,22 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.autofix.UpdateUiState
 import com.example.model.AppScreen
 import com.example.model.ThemePreference
 import com.example.util.LocaleHelper
 import com.example.ui.components.BluetoothDevicePickerDialog
+import com.example.ui.components.FloatingUpdateBanner
 import com.example.ui.navigation.AppIntents
 import com.example.ui.screens.ActiveConsoleScreen
 import com.example.ui.screens.DiagnosticsScreen
@@ -88,6 +101,18 @@ private fun AutoLink5App(
     DisposableEffect(keepAwakeNow) {
         onSetKeepScreenOn(keepAwakeNow)
         onDispose { onSetKeepScreenOn(false) }
+    }
+
+    // Check GitHub Releases on ON_RESUME when the Settings switch is enabled
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.onAppResumed()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     val btPermissionLauncher = rememberLauncherForActivityResult(
@@ -292,8 +317,9 @@ private fun AutoLink5App(
                             onToggleVoiceAnnouncements = viewModel::updateVoiceAnnouncements,
                             onTestVoiceAudioFocus = viewModel::testVoiceAudioFocus,
                             onClearAuditLog = viewModel::clearAuditLog,
+                            onToggleAutoCheckUpdates = viewModel::setAutoCheckUpdatesEnabled,
                             onCheckUpdates = viewModel::checkForUpdates,
-                            onDownloadUpdate = viewModel::downloadUpdate,
+                            onDownloadUpdate = { release -> viewModel.downloadUpdate(release, autoInstall = true) },
                             onInstallUpdate = viewModel::installDownloadedApk,
                             onSendTestAutoFixReport = viewModel::sendTestAutoFixReport,
                             onRetryAutoFixReports = viewModel::retryAutoFixReports,
@@ -303,7 +329,7 @@ private fun AutoLink5App(
                             state = state,
                             onRetryReports = viewModel::retryAutoFixReports,
                             onCheckUpdates = viewModel::checkForUpdates,
-                            onDownloadUpdate = viewModel::downloadUpdate,
+                            onDownloadUpdate = { release -> viewModel.downloadUpdate(release, autoInstall = true) },
                             onInstallUpdate = viewModel::installDownloadedApk,
                             onExitSafeMode = viewModel::exitSafeMode,
                             onCopiedNotice = viewModel::showSnackbar,
@@ -319,6 +345,34 @@ private fun AutoLink5App(
                             onOpenCastSettings = { AppIntents.openCastSettings(context) },
                         )
                     }
+                }
+
+                // Prominent floating OTA update bubble/banner on main driving screens
+                val bannerTag = when (val upd = state.updateState) {
+                    is UpdateUiState.UpdateAvailable -> upd.release.tagName
+                    is UpdateUiState.Downloading -> upd.release.tagName
+                    is UpdateUiState.ReadyToInstall -> upd.release.tagName
+                    else -> null
+                }
+                val showFloatingUpdate = bannerTag != null &&
+                    bannerTag != state.dismissedUpdateTag &&
+                    (state.currentScreen == AppScreen.HUB || state.currentScreen == AppScreen.ACTIVE_CONSOLE)
+
+                AnimatedVisibility(
+                    visible = showFloatingUpdate,
+                    enter = slideInVertically(initialOffsetY = { -it }) + fadeIn(tween(220)),
+                    exit = slideOutVertically(targetOffsetY = { -it }) + fadeOut(tween(180)),
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .windowInsetsPadding(WindowInsets.safeDrawing)
+                        .padding(top = 78.dp, start = 20.dp, end = 20.dp),
+                ) {
+                    FloatingUpdateBanner(
+                        updateState = state.updateState,
+                        onDownloadAndInstall = { release -> viewModel.downloadUpdate(release, autoInstall = true) },
+                        onInstallApk = viewModel::installDownloadedApk,
+                        onDismiss = viewModel::dismissUpdateBanner,
+                    )
                 }
             }
         }

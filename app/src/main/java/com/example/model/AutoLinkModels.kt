@@ -176,6 +176,8 @@ data class AutoLinkUiState(
     ),
     val crashReports: List<CrashReportRecord> = emptyList(),
     val updateState: UpdateUiState = UpdateUiState.Idle,
+    val autoCheckUpdatesEnabled: Boolean = true,
+    val dismissedUpdateTag: String? = null,
     val isAccSleeping: Boolean = false,
     val isOnline: Boolean = true,
     val isVoiceDucking: Boolean = false,

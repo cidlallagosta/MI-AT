@@ -83,12 +83,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
-import com.example.autofix.UpdateUiState
 import com.example.model.AutoLinkUiState
 import com.example.model.DisplayPreset
 import com.example.model.DockSide
 import com.example.ui.components.CarEcosystemQuickBar
-import com.example.ui.components.UpdateAvailableBanner
 import com.example.ui.theme.ActiveEmerald
 import com.example.ui.theme.AlertCoral
 import com.example.ui.theme.CockpitTealDeep
@@ -297,14 +295,6 @@ fun ActiveConsoleScreen(
                                 )
                             }
                         }
-                    }
-
-                    val availUpdate = state.updateState as? UpdateUiState.UpdateAvailable
-                    if (availUpdate != null) {
-                        UpdateAvailableBanner(
-                            release = availUpdate.release,
-                            onOpenUpdate = onOpenSettings,
-                        )
                     }
 
                     AnimatedContent(

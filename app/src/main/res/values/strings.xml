@@ -67,9 +67,17 @@
     <!-- Actualizaciones y autorreparación -->
     <string name="updates_title">Actualizaciones y autorreparación</string>
     <string name="updates_version_installed">Versión instalada: v%1$s (build %2$d)</string>
-    <string name="updates_check_button">Buscar actualización en GitHub Releases</string>
+    <string name="updates_check_button">Buscar ahora</string>
     <string name="updates_checking">Consultando último Release en GitHub…</string>
     <string name="updates_up_to_date">Estás al día (%1$s)</string>
+    <string name="updates_auto_check_title">Buscar actualizaciones automáticamente</string>
+    <string name="updates_auto_check_subtitle">Comprueba GitHub Releases al abrir MI🤖AT</string>
+    <string name="updates_banner_available">Nueva actualización disponible (%1$s) — Pulsa para descargar e instalar</string>
+    <string name="updates_banner_downloading">Descargando %1$s… %2$d%%</string>
+    <string name="updates_banner_connecting">Conectando para descargar %1$s…</string>
+    <string name="updates_banner_ready">Actualización %1$s lista para instalar</string>
+    <string name="updates_banner_install_now">Instalar</string>
+    <string name="updates_banner_dismiss">Cerrar aviso de actualización</string>
     <string name="updates_test_autofix">Probar reporte auto-fix</string>
     <string name="updates_retry">Reintentar</string>
 

@@ -81,14 +81,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
-import com.example.autofix.UpdateUiState
 import com.example.model.AutoLinkUiState
 import com.example.model.LinkMode
 import com.example.ui.components.CarEcosystemQuickBar
 import com.example.ui.components.CockpitStatusPill
 import com.example.ui.components.MirrorTogglePill
 import com.example.ui.components.ModeSegmentButton
-import com.example.ui.components.UpdateAvailableBanner
 import com.example.ui.components.ZLinkFabCluster
 import com.example.ui.theme.ActiveEmerald
 import com.example.ui.theme.ElectricBlue
@@ -182,16 +180,6 @@ fun HubScreen(
                     onOpenCarRadio = onOpenCarRadio,
                     onOpenVoiceCall = onOpenVoiceCall,
                 )
-
-                // Startup GitHub Releases APK update banner
-                val availUpdate = state.updateState as? UpdateUiState.UpdateAvailable
-                if (availUpdate != null) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    UpdateAvailableBanner(
-                        release = availUpdate.release,
-                        onOpenUpdate = onOpenSettings,
-                    )
-                }
 
                 Spacer(modifier = Modifier.height(10.dp))
 

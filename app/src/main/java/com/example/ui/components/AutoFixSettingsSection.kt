@@ -23,6 +23,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -49,6 +51,8 @@ import com.example.ui.theme.MirrorAmber
 @Composable
 fun AutoFixAndUpdatesCard(
     state: AutoLinkUiState,
+    autoCheckUpdatesEnabled: Boolean,
+    onToggleAutoCheckUpdates: (Boolean) -> Unit,
     onCheckUpdates: () -> Unit,
     onDownloadUpdate: (ReleaseInfo) -> Unit,
     onInstallUpdate: (String) -> Unit,
@@ -133,6 +137,46 @@ fun AutoFixAndUpdatesCard(
                 }
             }
 
+            // Auto-check updates toggle persisted in SharedPreferences (default ON)
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.updates_auto_check_title),
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = stringResource(R.string.updates_auto_check_subtitle),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Switch(
+                        checked = autoCheckUpdatesEnabled,
+                        onCheckedChange = onToggleAutoCheckUpdates,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = ElectricBlue,
+                        ),
+                        modifier = Modifier.testTag("auto_check_updates_switch"),
+                    )
+                }
+            }
+
             // Update state UI
             when (val upd = state.updateState) {
                 is UpdateUiState.Idle -> {
@@ -141,21 +185,25 @@ fun AutoFixAndUpdatesCard(
                         shape = RoundedCornerShape(14.dp),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .height(54.dp)
                             .testTag("check_updates_button"),
                     ) {
-                        Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text(stringResource(R.string.updates_check_button))
+                        Text(
+                            text = stringResource(R.string.updates_check_button),
+                            fontWeight = FontWeight.SemiBold,
+                        )
                     }
                 }
                 is UpdateUiState.Checking -> {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            text = "Consultando último Release en GitHub…",
+                            text = stringResource(R.string.updates_checking),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth().height(5.dp))
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth().height(6.dp))
                     }
                 }
                 is UpdateUiState.UpToDate -> {
@@ -165,13 +213,23 @@ fun AutoFixAndUpdatesCard(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            text = "Estás al día (${upd.latestTag})",
+                            text = stringResource(R.string.updates_up_to_date, upd.latestTag),
                             style = MaterialTheme.typography.bodySmall,
                             color = ActiveEmerald,
                             fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f),
                         )
-                        TextButton(onClick = onCheckUpdates) {
-                            Text("Reintentar")
+                        Spacer(modifier = Modifier.width(8.dp))
+                        OutlinedButton(
+                            onClick = onCheckUpdates,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .height(48.dp)
+                                .testTag("check_updates_button"),
+                        ) {
+                            Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.updates_check_button))
                         }
                     }
                 }
@@ -206,11 +264,12 @@ fun AutoFixAndUpdatesCard(
                                 colors = ButtonDefaults.buttonColors(containerColor = ElectricBlue, contentColor = Color.White),
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .height(54.dp)
                                     .testTag("download_update_button"),
                             ) {
-                                Icon(Icons.Outlined.CloudDownload, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Icon(Icons.Outlined.CloudDownload, contentDescription = null, modifier = Modifier.size(20.dp))
                                 Spacer(modifier = Modifier.width(8.dp))
-                                Text("Descargar APK (${formatBytes(upd.release.apkSizeBytes)})")
+                                Text("Descargar e instalar (${formatBytes(upd.release.apkSizeBytes)})")
                             }
                         }
                     }
@@ -218,15 +277,26 @@ fun AutoFixAndUpdatesCard(
                 is UpdateUiState.Downloading -> {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
-                            text = "Descargando ${upd.release.tagName}: ${upd.progressPercent}%",
+                            text = if (upd.progressPercent > 0) {
+                                stringResource(R.string.updates_banner_downloading, upd.release.tagName, upd.progressPercent)
+                            } else {
+                                stringResource(R.string.updates_banner_connecting, upd.release.tagName)
+                            },
                             style = MaterialTheme.typography.bodySmall,
                             color = ElectricBlue,
                         )
-                        LinearProgressIndicator(
-                            progress = { upd.progressPercent / 100f },
-                            color = ElectricBlue,
-                            modifier = Modifier.fillMaxWidth().height(6.dp),
-                        )
+                        if (upd.progressPercent > 0) {
+                            LinearProgressIndicator(
+                                progress = { upd.progressPercent / 100f },
+                                color = ElectricBlue,
+                                modifier = Modifier.fillMaxWidth().height(7.dp),
+                            )
+                        } else {
+                            LinearProgressIndicator(
+                                color = ElectricBlue,
+                                modifier = Modifier.fillMaxWidth().height(7.dp),
+                            )
+                        }
                     }
                 }
                 is UpdateUiState.ReadyToInstall -> {
@@ -236,22 +306,32 @@ fun AutoFixAndUpdatesCard(
                         colors = ButtonDefaults.buttonColors(containerColor = ActiveEmerald, contentColor = Color(0xFF042216)),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .height(54.dp)
                             .testTag("install_update_button"),
                     ) {
-                        Icon(Icons.Outlined.SystemUpdate, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Outlined.SystemUpdate, contentDescription = null, modifier = Modifier.size(20.dp))
                         Spacer(modifier = Modifier.width(8.dp))
                         Text("Instalar ${upd.release.tagName}", fontWeight = FontWeight.Bold)
                     }
                 }
                 is UpdateUiState.Error -> {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             text = upd.message,
                             style = MaterialTheme.typography.bodySmall,
                             color = AlertCoral,
                         )
-                        OutlinedButton(onClick = onCheckUpdates, shape = RoundedCornerShape(12.dp)) {
-                            Text("Reintentar comprobación")
+                        OutlinedButton(
+                            onClick = onCheckUpdates,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp)
+                                .testTag("check_updates_button"),
+                        ) {
+                            Icon(Icons.Outlined.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(stringResource(R.string.updates_check_button))
                         }
                     }
                 }

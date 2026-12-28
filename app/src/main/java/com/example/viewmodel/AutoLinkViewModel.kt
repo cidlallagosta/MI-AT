@@ -1,6 +1,7 @@
 package com.example.viewmodel
 
 import android.app.Application
+import android.content.Context
 import android.view.KeyEvent
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -72,6 +73,17 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
     )
     val uiState: StateFlow<AutoLinkUiState> = _uiState.asStateFlow()
 
+    companion object {
+        private const val OTA_PREFS_NAME = "miat_ota_prefs"
+        private const val KEY_AUTO_CHECK_UPDATES = "auto_check_updates"
+        private const val AUTO_UPDATE_CHECK_COOLDOWN_MS = 3 * 60_000L
+    }
+
+    private val otaPrefs = application.applicationContext.getSharedPreferences(
+        OTA_PREFS_NAME,
+        Context.MODE_PRIVATE,
+    )
+
     private var lastAutoUpdateCheckMs: Long = 0L
 
     init {
@@ -83,6 +95,7 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
         val ghConfig = CrashRecoveryManager.getGitHubConfig()
         val savedReports = CrashRecoveryManager.loadReports(appCtx)
         val onlineNow = accSleepMonitor.isCurrentlyOnline()
+        val autoCheckEnabled = otaPrefs.getBoolean(KEY_AUTO_CHECK_UPDATES, true)
 
         _uiState.update { state ->
             state.copy(
@@ -93,6 +106,7 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
                 githubConfig = ghConfig,
                 crashReports = savedReports,
                 isOnline = onlineNow,
+                autoCheckUpdatesEnabled = autoCheckEnabled,
             )
         }
 
@@ -148,8 +162,8 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
         // Preload installed launchable apps on IO thread for instant drawer opening
         refreshInstalledApps()
 
-        // Check GitHub Releases silently at startup (never blocks UI or forces activation)
-        if (onlineNow && ghConfig.canCheckReleases) {
+        // Check GitHub Releases silently at startup when auto-check is enabled
+        if (autoCheckEnabled && onlineNow && ghConfig.canCheckReleases) {
             checkForUpdatesOnStartupOrReconnect()
         }
 
@@ -216,16 +230,61 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
+    fun onAppResumed() {
+        val onlineNow = accSleepMonitor.isCurrentlyOnline()
+        _uiState.update { it.copy(isOnline = onlineNow) }
+        if (_uiState.value.autoCheckUpdatesEnabled && onlineNow && !_uiState.value.isAccSleeping) {
+            checkForUpdatesOnStartupOrReconnect()
+        }
+    }
+
+    fun setAutoCheckUpdatesEnabled(enabled: Boolean) {
+        otaPrefs.edit().putBoolean(KEY_AUTO_CHECK_UPDATES, enabled).apply()
+        _uiState.update { it.copy(autoCheckUpdatesEnabled = enabled) }
+    }
+
+    fun dismissUpdateBanner() {
+        val tag = when (val upd = _uiState.value.updateState) {
+            is UpdateUiState.UpdateAvailable -> upd.release.tagName
+            is UpdateUiState.Downloading -> upd.release.tagName
+            is UpdateUiState.ReadyToInstall -> upd.release.tagName
+            else -> null
+        }
+        if (tag != null) {
+            _uiState.update { it.copy(dismissedUpdateTag = tag) }
+        }
+    }
+
     private fun checkForUpdatesOnStartupOrReconnect() {
+        if (!_uiState.value.autoCheckUpdatesEnabled) return
+        val currentUpd = _uiState.value.updateState
+        if (
+            currentUpd is UpdateUiState.Checking ||
+            currentUpd is UpdateUiState.Downloading ||
+            currentUpd is UpdateUiState.ReadyToInstall ||
+            currentUpd is UpdateUiState.UpdateAvailable
+        ) {
+            return
+        }
         val cfg = CrashRecoveryManager.getGitHubConfig()
         if (!cfg.canCheckReleases) return
         val now = System.currentTimeMillis()
-        if (now - lastAutoUpdateCheckMs < 15 * 60_000L) return
+        if (now - lastAutoUpdateCheckMs < AUTO_UPDATE_CHECK_COOLDOWN_MS) return
         lastAutoUpdateCheckMs = now
         viewModelScope.launch {
             AppUpdateManager.checkLatestRelease().onSuccess { release ->
                 if (release.isNewerThanCurrent && release.apkDownloadUrl != null) {
-                    _uiState.update { it.copy(updateState = UpdateUiState.UpdateAvailable(release)) }
+                    _uiState.update { state ->
+                        val nextDismissed = if (state.dismissedUpdateTag == release.tagName) {
+                            state.dismissedUpdateTag
+                        } else {
+                            null
+                        }
+                        state.copy(
+                            updateState = UpdateUiState.UpdateAvailable(release),
+                            dismissedUpdateTag = nextDismissed,
+                        )
+                    }
                 }
             }
         }
@@ -582,8 +641,14 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun checkForUpdates() {
+        lastAutoUpdateCheckMs = System.currentTimeMillis()
         viewModelScope.launch {
-            _uiState.update { it.copy(updateState = UpdateUiState.Checking) }
+            _uiState.update {
+                it.copy(
+                    updateState = UpdateUiState.Checking,
+                    dismissedUpdateTag = null,
+                )
+            }
             AppUpdateManager.checkLatestRelease()
                 .onSuccess { release ->
                     val next = if (release.isNewerThanCurrent && release.apkDownloadUrl != null) {
@@ -607,10 +672,16 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun downloadUpdate(release: ReleaseInfo) {
+    fun downloadUpdate(release: ReleaseInfo, autoInstall: Boolean = true) {
+        if (_uiState.value.updateState is UpdateUiState.Downloading) return
         val appCtx = getApplication<Application>().applicationContext
         viewModelScope.launch {
-            _uiState.update { it.copy(updateState = UpdateUiState.Downloading(release, 0)) }
+            _uiState.update {
+                it.copy(
+                    updateState = UpdateUiState.Downloading(release, 0),
+                    dismissedUpdateTag = null,
+                )
+            }
             AppUpdateManager.downloadApk(
                 context = appCtx,
                 release = release,
@@ -626,12 +697,15 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
                         statusSnackbar = "APK ${release.tagName} descargado y listo para instalar",
                     )
                 }
+                if (autoInstall) {
+                    installDownloadedApk(file.absolutePath)
+                }
             }.onFailure { err ->
+                val errorMsg = err.message ?: "Error al descargar el APK."
                 _uiState.update {
                     it.copy(
-                        updateState = UpdateUiState.Error(
-                            err.message ?: "Error al descargar el APK."
-                        )
+                        updateState = UpdateUiState.Error(errorMsg),
+                        statusSnackbar = errorMsg,
                     )
                 }
             }

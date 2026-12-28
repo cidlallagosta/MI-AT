@@ -67,9 +67,17 @@
     <!-- Updates & Auto-fix -->
     <string name="updates_title">Updates &amp; auto-repair</string>
     <string name="updates_version_installed">Installed version: v%1$s (build %2$d)</string>
-    <string name="updates_check_button">Check GitHub Releases for updates</string>
+    <string name="updates_check_button">Check now</string>
     <string name="updates_checking">Checking latest GitHub Release…</string>
     <string name="updates_up_to_date">Up to date (%1$s)</string>
+    <string name="updates_auto_check_title">Automatically check for updates</string>
+    <string name="updates_auto_check_subtitle">Checks GitHub Releases when opening MI🤖AT</string>
+    <string name="updates_banner_available">New update available (%1$s) — Tap to download &amp; install</string>
+    <string name="updates_banner_downloading">Downloading %1$s… %2$d%%</string>
+    <string name="updates_banner_connecting">Connecting to download %1$s…</string>
+    <string name="updates_banner_ready">Update %1$s ready to install</string>
+    <string name="updates_banner_install_now">Install</string>
+    <string name="updates_banner_dismiss">Dismiss update banner</string>
     <string name="updates_test_autofix">Test auto-fix report</string>
     <string name="updates_retry">Retry</string>
 
