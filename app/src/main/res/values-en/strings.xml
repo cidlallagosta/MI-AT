@@ -175,4 +175,19 @@
     <string name="coolwalk_overlay_notif_channel">MI🤖AT Floating Bar</string>
     <string name="coolwalk_overlay_notif_title">MI🤖AT active</string>
     <string name="coolwalk_overlay_notif_text">Bottom dock overlay active over other apps</string>
+    <string name="coolwalk_nav_split_action">Split view</string>
+    <string name="coolwalk_nav_fullscreen_action">Full screen</string>
+    <string name="coolwalk_nav_change_hint">Long-press to change navigator</string>
+    <string name="coolwalk_nav_no_app">Choose navigator</string>
+    <string name="coolwalk_nav_no_app_sub">Tap to choose Google Maps, iGO, Waze, Sygic, or OsmAnd</string>
+    <string name="coolwalk_nav_ready_sub">Ready for real route · Tap or search destination</string>
+    <string name="coolwalk_nav_picker_recommended">Navigation</string>
+    <string name="coolwalk_return_bubble_title">Floating return button over maps</string>
+    <string name="coolwalk_return_bubble_subtitle">Shows a draggable left-edge pill over Google Maps or iGO to return to MI🤖AT and control Audible</string>
+    <string name="coolwalk_return_bubble_notif_title">MI🤖AT quick return</string>
+    <string name="coolwalk_return_bubble_notif_text">Floating return button active over navigation</string>
+    <string name="coolwalk_return_bubble_cd">Return to MI🤖AT split dashboard</string>
+    <string name="coolwalk_return_play_pause_cd">Play or pause audio</string>
+    <string name="coolwalk_return_next_cd">Next track</string>
+    <string name="coolwalk_media_perm_badge">Notifications</string>
 </resources>

@@ -175,4 +175,19 @@
     <string name="coolwalk_overlay_notif_channel">Barra flotante MI🤖AT</string>
     <string name="coolwalk_overlay_notif_title">MI🤖AT activo</string>
     <string name="coolwalk_overlay_notif_text">Barra inferior flotante visible sobre otras apps</string>
+    <string name="coolwalk_nav_split_action">Abrir acoplado</string>
+    <string name="coolwalk_nav_fullscreen_action">Pantalla completa</string>
+    <string name="coolwalk_nav_change_hint">Mantén pulsado para cambiar navegador</string>
+    <string name="coolwalk_nav_no_app">Elige tu navegador</string>
+    <string name="coolwalk_nav_no_app_sub">Pulsa para elegir Google Maps, iGO, Waze, Sygic u OsmAnd</string>
+    <string name="coolwalk_nav_ready_sub">Listo para ruta real · Pulsa o busca destino</string>
+    <string name="coolwalk_nav_picker_recommended">Navegación</string>
+    <string name="coolwalk_return_bubble_title">Botón flotante de retorno sobre mapas</string>
+    <string name="coolwalk_return_bubble_subtitle">Muestra un botón arrastrable en el borde izquierdo al abrir Google Maps o iGO para volver a MI🤖AT y controlar Audible</string>
+    <string name="coolwalk_return_bubble_notif_title">Retorno rápido MI🤖AT</string>
+    <string name="coolwalk_return_bubble_notif_text">Botón flotante activo sobre el navegador</string>
+    <string name="coolwalk_return_bubble_cd">Volver al dashboard dividido de MI🤖AT</string>
+    <string name="coolwalk_return_play_pause_cd">Reproducir o pausar audio</string>
+    <string name="coolwalk_return_next_cd">Siguiente pista</string>
+    <string name="coolwalk_media_perm_badge">Notificaciones</string>
 </resources>

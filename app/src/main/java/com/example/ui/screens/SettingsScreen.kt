@@ -104,6 +104,7 @@ fun SettingsScreen(
     onTestVoiceAudioFocus: () -> Unit,
     onClearAuditLog: () -> Unit,
     onToggleFloatingDock: (Boolean) -> Unit,
+    onToggleFloatingReturnBubble: (Boolean) -> Unit,
     onOpenOverlayPermission: () -> Unit,
     onOpenMapPicker: () -> Unit,
     onOpenMusicPicker: () -> Unit,
@@ -274,6 +275,12 @@ fun SettingsScreen(
                             },
                             checked = state.settings.floatingDockEnabled && state.isOverlayPermissionGranted,
                             onCheckedChange = onToggleFloatingDock,
+                        )
+                        SettingsToggleRow(
+                            title = stringResource(R.string.coolwalk_return_bubble_title),
+                            subtitle = stringResource(R.string.coolwalk_return_bubble_subtitle),
+                            checked = state.settings.floatingReturnBubbleEnabled && state.isOverlayPermissionGranted,
+                            onCheckedChange = onToggleFloatingReturnBubble,
                         )
                         if (!state.isOverlayPermissionGranted) {
                             OutlinedButton(

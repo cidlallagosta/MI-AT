@@ -53,7 +53,9 @@ import com.example.autofix.UpdateUiState
 import com.example.model.AppScreen
 import com.example.model.CoolwalkViewMode
 import com.example.model.ThemePreference
+import android.graphics.Rect
 import com.example.overlay.FloatingDockService
+import com.example.overlay.FloatingReturnBubbleService
 import com.example.ui.components.BluetoothDevicePickerDialog
 import com.example.ui.components.CoolwalkBottomDock
 import com.example.ui.components.DefaultAppPickerDialog
@@ -104,11 +106,13 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         FloatingDockService.setAppInForeground(true)
+        FloatingReturnBubbleService.setAppInForeground(true)
     }
 
     override fun onPause() {
         super.onPause()
         FloatingDockService.setAppInForeground(false)
+        FloatingReturnBubbleService.setAppInForeground(false)
     }
 }
 
@@ -188,12 +192,20 @@ private fun AutoLink5App(
         viewModel.clearSnackbar()
     }
 
-    val defaultMapLabel = remember(state.settings.defaultMapPackage, state.installedApps) {
-        val pkg = state.settings.defaultMapPackage
+    val resolvedMapPackage = remember(state.settings.defaultMapPackage, state.installedApps, context) {
+        AppIntents.resolveDefaultNavPackage(context, state.settings.defaultMapPackage)
+    }
+
+    val defaultMapLabel = remember(resolvedMapPackage, state.settings.defaultMapPackage, state.installedApps, context) {
+        val pkg = resolvedMapPackage.ifBlank { state.settings.defaultMapPackage }
         if (pkg.isBlank()) {
-            "Mapas (Auto)"
+            "Navegador"
         } else {
-            state.installedApps.firstOrNull { it.packageName == pkg }?.label ?: pkg
+            state.installedApps.firstOrNull { it.packageName == pkg }?.label
+                ?: runCatching {
+                    val pm = context.packageManager
+                    pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString()
+                }.getOrDefault(pkg)
         }
     }
 
@@ -210,13 +222,28 @@ private fun AutoLink5App(
         }
     }
 
-    val launchNavigationWithQuery: (String) -> Unit = { query ->
+    val launchNavigationWithQuery: (String, Rect?, Boolean) -> Unit = { query, targetBounds, preferSplit ->
         val pref = state.settings.defaultMapPackage
-        if (pref.isNotBlank()) {
-            viewModel.recordRecentAppLaunch(pref)
+        val targetPkg = AppIntents.resolveDefaultNavPackage(context, pref)
+        if (targetPkg.isNotBlank()) {
+            viewModel.recordRecentAppLaunch(targetPkg)
         }
-        if (!AppIntents.openNavigation(context, query = query, preferredPackage = pref)) {
+        // Ensure return bubble service is ready before bringing nav app to front
+        FloatingReturnBubbleService.sync(
+            context = context,
+            enabled = state.settings.floatingReturnBubbleEnabled,
+            linkedMediaPackage = state.linkedMediaPackage,
+        )
+        val launched = AppIntents.openNavigationSplitScreen(
+            context = context,
+            query = query,
+            preferredPackage = pref,
+            targetBounds = targetBounds,
+            preferSplitScreen = preferSplit,
+        )
+        if (!launched) {
             viewModel.showSnackbar("No se encontró aplicación de Mapas / Navegación")
+            viewModel.openDefaultAppPicker("map")
         }
     }
 
@@ -302,11 +329,20 @@ private fun AutoLink5App(
                                         when (mode) {
                                             CoolwalkViewMode.DASHBOARD -> CoolwalkDashboardScreen(
                                                 state = state,
+                                                resolvedMapPackage = resolvedMapPackage,
                                                 defaultMapLabel = defaultMapLabel,
                                                 linkedMediaLabel = defaultMusicLabel,
                                                 loadAppIcon = viewModel::loadAppIcon,
-                                                onSearchDestination = launchNavigationWithQuery,
-                                                onOpenDefaultMaps = { launchNavigationWithQuery("") },
+                                                onSearchDestination = { query, bounds ->
+                                                    launchNavigationWithQuery(query, bounds, true)
+                                                },
+                                                onOpenNavSplit = { bounds ->
+                                                    launchNavigationWithQuery("", bounds, true)
+                                                },
+                                                onOpenNavFullScreen = {
+                                                    launchNavigationWithQuery("", null, false)
+                                                },
+                                                onOpenNavPicker = { viewModel.openDefaultAppPicker("map") },
                                                 onVoiceSearch = launchVoiceAssistant,
                                                 onEditFavorites = { viewModel.openFavoriteEditor(true) },
                                                 onOpenMediaApp = launchLinkedMediaDirect,
@@ -351,7 +387,7 @@ private fun AutoLink5App(
                                             viewModel.showSnackbar("No se encontró aplicación de Teléfono")
                                         }
                                     },
-                                    onOpenMaps = { launchNavigationWithQuery("") },
+                                    onOpenMaps = { launchNavigationWithQuery("", null, true) },
                                     onOpenMusic = launchDefaultMusic,
                                     onOpenMessages = {
                                         if (!AppIntents.openMessagesApp(context)) {
@@ -441,6 +477,12 @@ private fun AutoLink5App(
                                             AppIntents.openOverlayPermissionSettings(context)
                                         }
                                     },
+                                    onToggleFloatingReturnBubble = { enabled ->
+                                        val ok = viewModel.setFloatingReturnBubbleEnabled(enabled)
+                                        if (!ok) {
+                                            AppIntents.openOverlayPermissionSettings(context)
+                                        }
+                                    },
                                     onOpenOverlayPermission = {
                                         AppIntents.openOverlayPermissionSettings(context)
                                     },
@@ -523,7 +565,7 @@ private fun AutoLink5App(
                                     viewModel.showSnackbar("No se pudo abrir la aplicación")
                                 }
                             },
-                            onOpenDefaultMaps = { launchNavigationWithQuery("") },
+                            onOpenDefaultMaps = { launchNavigationWithQuery("", null, true) },
                             onOpenDefaultMusic = launchDefaultMusic,
                             onOpenPhone = {
                                 if (!AppIntents.openDialer(context)) {
@@ -595,6 +637,7 @@ private fun AutoLink5App(
                     title = "App de mapas por defecto",
                     installedApps = state.installedApps,
                     selectedPackage = state.settings.defaultMapPackage,
+                    prioritizeNavApps = true,
                     loadAppIcon = viewModel::loadAppIcon,
                     onSelect = viewModel::setDefaultMapPackage,
                     onDismiss = { viewModel.openDefaultAppPicker(null) },

@@ -50,6 +50,7 @@ class PreferencesRepository(private val context: Context) {
         val DEFAULT_MAP_PACKAGE = stringPreferencesKey("default_map_package")
         val DEFAULT_MUSIC_PACKAGE = stringPreferencesKey("default_music_package")
         val FLOATING_DOCK_ENABLED = booleanPreferencesKey("floating_dock_enabled")
+        val FLOATING_RETURN_BUBBLE_ENABLED = booleanPreferencesKey("floating_return_bubble_enabled")
         val FAVORITE_DESTINATIONS = stringPreferencesKey("favorite_destinations_raw")
         val AUDIT_LOG_RAW = stringPreferencesKey("audit_log_raw")
     }
@@ -103,6 +104,7 @@ class PreferencesRepository(private val context: Context) {
             defaultMapPackage = prefs[Keys.DEFAULT_MAP_PACKAGE] ?: "",
             defaultMusicPackage = prefs[Keys.DEFAULT_MUSIC_PACKAGE] ?: "",
             floatingDockEnabled = prefs[Keys.FLOATING_DOCK_ENABLED] ?: false,
+            floatingReturnBubbleEnabled = prefs[Keys.FLOATING_RETURN_BUBBLE_ENABLED] ?: true,
             favoriteDestinations = favorites,
         )
     }
@@ -182,6 +184,10 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun updateFloatingDockEnabled(enabled: Boolean) {
         context.autoLinkDataStore.edit { prefs -> prefs[Keys.FLOATING_DOCK_ENABLED] = enabled }
+    }
+
+    suspend fun updateFloatingReturnBubbleEnabled(enabled: Boolean) {
+        context.autoLinkDataStore.edit { prefs -> prefs[Keys.FLOATING_RETURN_BUBBLE_ENABLED] = enabled }
     }
 
     suspend fun updateFavoriteDestinations(destinations: List<FavoriteDestination>) {

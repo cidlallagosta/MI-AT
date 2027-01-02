@@ -77,6 +77,39 @@ private val KNOWN_MEDIA_PACKAGES = listOf(
     "org.videolan.vlc",
 )
 
+private val KNOWN_NAV_PACKAGES = listOf(
+    "com.google.android.apps.maps",
+    "com.navngo.igo.javaclient",
+    "com.basarsoft.igo.javaclient",
+    "com.nng.igoprimoisrael.javaclient",
+    "com.nng.igo.primong.igoworld",
+    "com.nng.igo.primong.palestine",
+    "com.waze",
+    "com.sygic.aura",
+    "net.osmand.plus",
+    "net.osmand",
+    "com.generalmagic.magicearth",
+)
+
+private fun isKnownNavApp(app: InstalledAppInfo): Boolean {
+    if (KNOWN_NAV_PACKAGES.contains(app.packageName)) return true
+    val lowerLabel = app.label.lowercase()
+    val lowerPkg = app.packageName.lowercase()
+    return lowerLabel.contains("maps") ||
+        lowerLabel.contains("mapas") ||
+        lowerLabel.contains("igo") ||
+        lowerLabel.contains("waze") ||
+        lowerLabel.contains("sygic") ||
+        lowerLabel.contains("osmand") ||
+        lowerLabel.contains("magic earth") ||
+        lowerLabel.contains("navega") ||
+        lowerPkg.contains("maps") ||
+        lowerPkg.contains(".igo") ||
+        lowerPkg.contains("waze") ||
+        lowerPkg.contains("sygic") ||
+        lowerPkg.contains("osmand")
+}
+
 private fun isKnownMediaApp(app: InstalledAppInfo): Boolean {
     if (KNOWN_MEDIA_PACKAGES.contains(app.packageName)) return true
     val lowerLabel = app.label.lowercase()
@@ -184,12 +217,13 @@ fun DefaultAppPickerDialog(
     onSelect: (String) -> Unit,
     onDismiss: () -> Unit,
     prioritizeMediaApps: Boolean = false,
+    prioritizeNavApps: Boolean = false,
     showAutoOption: Boolean = true,
     loadAppIcon: (suspend (String) -> ImageBitmap?)? = null,
 ) {
     var query by remember { mutableStateOf("") }
 
-    val sortedAndFilteredApps = remember(installedApps, query, prioritizeMediaApps) {
+    val sortedAndFilteredApps = remember(installedApps, query, prioritizeMediaApps, prioritizeNavApps) {
         val trimmed = query.trim().lowercase()
         val filtered = if (trimmed.isEmpty()) {
             installedApps
@@ -198,8 +232,25 @@ fun DefaultAppPickerDialog(
                 it.label.lowercase().contains(trimmed) || it.packageName.lowercase().contains(trimmed)
             }
         }
-        if (prioritizeMediaApps) {
-            filtered.sortedWith(
+        when {
+            prioritizeNavApps -> filtered.sortedWith(
+                compareBy<InstalledAppInfo>(
+                    {
+                        val exactIdx = KNOWN_NAV_PACKAGES.indexOf(it.packageName)
+                        when {
+                            exactIdx >= 0 -> 0
+                            isKnownNavApp(it) -> 1
+                            else -> 2
+                        }
+                    },
+                    {
+                        val exactIdx = KNOWN_NAV_PACKAGES.indexOf(it.packageName)
+                        if (exactIdx >= 0) exactIdx else Int.MAX_VALUE
+                    },
+                    { it.label.lowercase() },
+                )
+            )
+            prioritizeMediaApps -> filtered.sortedWith(
                 compareBy<InstalledAppInfo>(
                     {
                         val exactIdx = KNOWN_MEDIA_PACKAGES.indexOf(it.packageName)
@@ -216,8 +267,7 @@ fun DefaultAppPickerDialog(
                     { it.label.lowercase() },
                 )
             )
-        } else {
-            filtered
+            else -> filtered
         }
     }
 
@@ -284,14 +334,18 @@ fun DefaultAppPickerDialog(
                         }
                     }
                     items(sortedAndFilteredApps, key = { it.packageName }) { app ->
-                        val isMedia = prioritizeMediaApps && isKnownMediaApp(app)
+                        val badge = when {
+                            prioritizeNavApps && isKnownNavApp(app) -> stringResource(R.string.coolwalk_nav_picker_recommended)
+                            prioritizeMediaApps && isKnownMediaApp(app) -> stringResource(R.string.coolwalk_media_picker_recommended)
+                            else -> null
+                        }
                         DefaultAppOptionRow(
                             label = app.label,
                             sublabel = app.packageName,
                             packageName = app.packageName,
                             selected = selectedPackage == app.packageName,
                             isAuto = false,
-                            badgeLabel = if (isMedia) stringResource(R.string.coolwalk_media_picker_recommended) else null,
+                            badgeLabel = badge,
                             loadAppIcon = loadAppIcon,
                             onClick = { onSelect(app.packageName) },
                         )

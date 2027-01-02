@@ -11,6 +11,89 @@ object AppIntents {
         return launchSafe(context, Intent(Intent.ACTION_DIAL))
     }
 
+    val KNOWN_NAV_PACKAGES = listOf(
+        "com.google.android.apps.maps",
+        "com.navngo.igo.javaclient",
+        "com.basarsoft.igo.javaclient",
+        "com.nng.igoprimoisrael.javaclient",
+        "com.nng.igo.primong.igoworld",
+        "com.nng.igo.primong.palestine",
+        "com.waze",
+        "com.sygic.aura",
+        "net.osmand.plus",
+        "net.osmand",
+        "com.generalmagic.magicearth",
+    )
+
+    fun resolveDefaultNavPackage(context: Context, preferredPackage: String = ""): String {
+        val pm = context.packageManager
+        if (preferredPackage.isNotBlank() && pm.getLaunchIntentForPackage(preferredPackage) != null) {
+            return preferredPackage
+        }
+        for (pkg in KNOWN_NAV_PACKAGES) {
+            if (pm.getLaunchIntentForPackage(pkg) != null) {
+                return pkg
+            }
+        }
+        return ""
+    }
+
+    /**
+     * Launches the selected navigation app docked into the left panel bounds using Android
+     * multi-window flags (`FLAG_ACTIVITY_LAUNCH_ADJACENT` + `ActivityOptions.setLaunchBounds`).
+     * Falls back cleanly to adjacent launch without bounds or full-screen launch on SPRD firmware.
+     */
+    fun openNavigationSplitScreen(
+        context: Context,
+        query: String = "",
+        preferredPackage: String = "",
+        targetBounds: android.graphics.Rect? = null,
+        preferSplitScreen: Boolean = true,
+    ): Boolean {
+        val resolvedPkg = resolveDefaultNavPackage(context, preferredPackage)
+        val uri = if (query.isBlank()) {
+            Uri.parse("geo:0,0?q=")
+        } else {
+            Uri.parse("geo:0,0?q=${Uri.encode(query)}")
+        }
+
+        val candidates = mutableListOf<Intent>()
+        if (resolvedPkg.isNotBlank()) {
+            if (query.isNotBlank()) {
+                candidates.add(Intent(Intent.ACTION_VIEW, uri).setPackage(resolvedPkg))
+            }
+            context.packageManager.getLaunchIntentForPackage(resolvedPkg)?.let {
+                candidates.add(it)
+            }
+        }
+        if (query.isNotBlank()) {
+            candidates.add(Intent(Intent.ACTION_VIEW, uri))
+        }
+
+        for (baseIntent in candidates) {
+            if (preferSplitScreen && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
+                // 1) Try docked launch with exact left-panel coordinates
+                if (targetBounds != null && !targetBounds.isEmpty) {
+                    val splitIntent = Intent(baseIntent).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
+                    }
+                    val opts = android.app.ActivityOptions.makeBasic().apply {
+                        setLaunchBounds(targetBounds)
+                    }
+                    if (launchSafeWithOptions(context, splitIntent, opts.toBundle())) return true
+                }
+                // 2) Try adjacent multi-window launch without hard bounds
+                val adjIntent = Intent(baseIntent).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
+                }
+                if (launchSafe(context, adjIntent)) return true
+            }
+            // 3) Clean fallback to full-screen launch for SPRD head units without freeform/split
+            if (launchSafe(context, Intent(baseIntent))) return true
+        }
+        return openNavigation(context, query = query, preferredPackage = preferredPackage)
+    }
+
     fun openNavigation(
         context: Context,
         query: String = "",
@@ -31,19 +114,14 @@ object AppIntents {
             if (launch != null && launchSafe(context, launch)) return true
         }
 
-        val knownMaps = listOf(
-            "com.google.android.apps.maps",
-            "com.generalmagic.magicearth",
-            "com.waze",
-        )
         if (query.isNotBlank()) {
-            for (pkg in knownMaps) {
+            for (pkg in KNOWN_NAV_PACKAGES) {
                 val targeted = Intent(Intent.ACTION_VIEW, uri).setPackage(pkg)
                 if (launchSafe(context, targeted)) return true
             }
             if (launchSafe(context, Intent(Intent.ACTION_VIEW, uri))) return true
         }
-        for (pkg in knownMaps) {
+        for (pkg in KNOWN_NAV_PACKAGES) {
             val launch = context.packageManager.getLaunchIntentForPackage(pkg)
             if (launch != null && launchSafe(context, launch)) return true
         }
@@ -234,6 +312,18 @@ object AppIntents {
                 Uri.parse("package:${context.packageName}"),
             ),
         ) || launchSafe(context, Intent(Settings.ACTION_SETTINGS))
+    }
+
+    private fun launchSafeWithOptions(
+        context: Context,
+        intent: Intent,
+        options: android.os.Bundle?,
+    ): Boolean {
+        return runCatching {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent, options)
+            true
+        }.getOrDefault(false)
     }
 
     private fun launchSafe(context: Context, intent: Intent): Boolean {

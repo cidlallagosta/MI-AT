@@ -30,6 +30,7 @@ import com.example.model.LanguagePreference
 import com.example.model.LinkMode
 import com.example.model.ThemePreference
 import com.example.overlay.FloatingDockService
+import com.example.overlay.FloatingReturnBubbleService
 import com.example.util.LocaleHelper
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -194,6 +195,11 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
                     enabled = settings.floatingDockEnabled,
                     recents = settings.recentAppPackages,
                 )
+                FloatingReturnBubbleService.sync(
+                    context = appCtx,
+                    enabled = settings.floatingReturnBubbleEnabled,
+                    linkedMediaPackage = _uiState.value.linkedMediaPackage,
+                )
             }
         }
         viewModelScope.launch {
@@ -298,6 +304,11 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
             context = appCtx,
             enabled = _uiState.value.settings.floatingDockEnabled,
             recents = _uiState.value.settings.recentAppPackages,
+        )
+        FloatingReturnBubbleService.sync(
+            context = appCtx,
+            enabled = _uiState.value.settings.floatingReturnBubbleEnabled,
+            linkedMediaPackage = refreshedLinked,
         )
         if (_uiState.value.autoCheckUpdatesEnabled && onlineNow && !_uiState.value.isAccSleeping) {
             checkForUpdatesOnStartupOrReconnect()
@@ -674,8 +685,14 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
 
     fun setDefaultMusicPackage(pkg: String) {
         val cleaned = pkg.trim()
+        val appCtx = getApplication<Application>().applicationContext
         mediaPrefs.edit().putString(KEY_LINKED_MEDIA_PACKAGE, cleaned).apply()
         activeMediaMonitor.setPreferredPackage(cleaned)
+        FloatingReturnBubbleService.sync(
+            context = appCtx,
+            enabled = _uiState.value.settings.floatingReturnBubbleEnabled,
+            linkedMediaPackage = cleaned,
+        )
         viewModelScope.launch { repository.updateDefaultMusicPackage(cleaned) }
         _uiState.update {
             it.copy(
@@ -717,6 +734,21 @@ class AutoLinkViewModel(application: Application) : AndroidViewModel(application
             repository.updateFloatingDockEnabled(enabled)
         }
         FloatingDockService.sync(appCtx, enabled, _uiState.value.settings.recentAppPackages)
+        return true
+    }
+
+    fun setFloatingReturnBubbleEnabled(enabled: Boolean): Boolean {
+        val appCtx = getApplication<Application>().applicationContext
+        val hasOverlay = Settings.canDrawOverlays(appCtx)
+        if (enabled && !hasOverlay) {
+            _uiState.update { it.copy(isOverlayPermissionGranted = false) }
+            showSnackbar("Concede permiso «Mostrar sobre otras apps» para activar el botón flotante de retorno")
+            return false
+        }
+        viewModelScope.launch {
+            repository.updateFloatingReturnBubbleEnabled(enabled)
+        }
+        FloatingReturnBubbleService.sync(appCtx, enabled, _uiState.value.linkedMediaPackage)
         return true
     }
 

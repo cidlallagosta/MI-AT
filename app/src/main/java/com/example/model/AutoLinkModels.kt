@@ -176,6 +176,7 @@ data class PersistedSettings(
     val defaultMapPackage: String = "",
     val defaultMusicPackage: String = "",
     val floatingDockEnabled: Boolean = false,
+    val floatingReturnBubbleEnabled: Boolean = true,
     val favoriteDestinations: List<FavoriteDestination> = defaultFavoriteDestinations(),
 )
 
